@@ -224,6 +224,15 @@ the event hooks and the timer.
   asks for approval every time, because git there could run that directory's hooks
   (https://code.claude.com/docs/en/permissions, "Read-only commands").
   The PreToolUse hook `.claude/hooks/block-cd-git.mjs` blocks a command that puts `cd` and git together, before it runs.
+- Merge a pull request with `node .claude/scripts/merge-pr.mjs <owner/name> <number> merge`, one
+  pull request per command, every value written out and nothing chained to it. The script uses REST
+  alone, because `gh pr merge` calls GraphQL and cloud sessions refuse it, and it merges nothing
+  while a check on the head commit is running or failed or a review thread is unresolved.
+  The PreToolUse hook `.claude/hooks/merge-guard.mjs` asks the user before a merge into `main` or
+  `staging`, which here is every merge, and denies any other form of merge with the reason sent
+  back to the assistant. A deny is used because the reason of an ask is shown to the user alone,
+  so the assistant kept writing the same command (https://code.claude.com/docs/en/hooks,
+  "PreToolUse decision control"; #159).
 - Two target frameworks are supported: `net8.0-windows` and `net48`. Differences are handled
   with `#if NETFRAMEWORK`. **Do not break the net48 target.** Running on the .NET Framework 4.8
   that ships with Windows 10 and 11 is a hard distribution requirement.
