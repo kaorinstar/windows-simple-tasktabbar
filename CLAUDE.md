@@ -390,8 +390,11 @@ repository.
 
 - `.github/workflows/build.yml` builds and tests for every push to `main` and for every
   pull request that is ready for review and changes something other than Markdown. A draft pull
-  request, and one that changes only `.md` files, runs nothing. It packages nothing and runs
-  with `contents: read`.
+  request runs nothing. One that changes only `.md` files runs a short `changes` job that lists
+  the files, and the build job is then skipped by its `if`. That is deliberate: the ruleset on
+  `main` requires the `build` and `analyse` checks, a workflow skipped by `paths-ignore` reports
+  no check at all, and a job skipped by `if` reports success (#165). Do not move the Markdown skip
+  back onto the trigger. It packages nothing and runs with `contents: read`.
 - `.github/workflows/release.yml` builds, tests and packages. Pushing a tag such as `v0.1.0`
   publishes a release with three files attached: the installer, the portable ZIP and the net48
   executable. Starting it by hand produces the same three as a build artifact and creates no
@@ -425,7 +428,7 @@ failure on itself. `issues: write` is granted to the calling job alone, so the b
 read-only token. Nothing is built there, so it runs on Linux.
 
 Both files carry the same build and test steps. Change them together, and change the `pull_request`
-trigger and the draft condition of `build.yml` and `codeql.yml` together too. The one deliberate
+trigger, the draft condition and the `changes` job of `build.yml` and `codeql.yml` together too. The one deliberate
 difference is the version: a release build takes it from the tag, while a verification build keeps
 the value in `Directory.Build.props`.
 
