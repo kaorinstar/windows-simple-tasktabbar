@@ -224,8 +224,8 @@ the event hooks and the timer.
   asks for approval every time, because git there could run that directory's hooks
   (https://code.claude.com/docs/en/permissions, "Read-only commands").
   The PreToolUse hook `.claude/hooks/block-cd-git.mjs` blocks a command that puts `cd` and git together, before it runs.
-- Merge a pull request with `node .claude/scripts/merge-pr.mjs <owner/name> <number> merge`, one
-  pull request per command, every value written out and nothing chained to it. The script uses REST
+- Merge a pull request with `node .claude/scripts/merge-pr.mjs <owner/name> <number> squash`, one
+  pull request per command (this repository allows squash merges only), every value written out and nothing chained to it. The script uses REST
   alone, because `gh pr merge` calls GraphQL and cloud sessions refuse it, and it merges nothing
   while a check on the head commit is running or failed or a review thread is unresolved.
   The PreToolUse hook `.claude/hooks/merge-guard.mjs` asks the user before a merge into `main` or
