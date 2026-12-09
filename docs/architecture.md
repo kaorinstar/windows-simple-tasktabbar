@@ -57,6 +57,8 @@ windows-simple-tasktabbar/
 │   │   ├── Settings/
 │   │   │   ├── AppGroup.cs                 One group the user defined by hand
 │   │   │   └── AppSettings.cs              The settings and their defaults
+│   │   ├── Shortcuts/
+│   │   │   └── TabShortcuts.cs             The keys that reach a numbered tab
 │   │   ├── Theme/
 │   │   │   └── BarPalette.cs               The colours to draw with, from the setting
 │   │   └── Update/
@@ -71,6 +73,7 @@ windows-simple-tasktabbar/
 │       ├── Services/
 │       │   ├── ProcessInfoCache.cs         The executable behind each window, remembered
 │       │   ├── SettingsStore.cs            Reading and writing the settings file
+│       │   ├── TabHotkeys.cs               Holding the tab shortcuts, and hearing them pressed
 │       │   ├── UpdateService.cs            Asking GitHub for the newest release
 │       │   └── WindowService.cs            Enumerate, activate, close windows
 │       └── UI/
@@ -263,6 +266,26 @@ the first reading is already the right one.
 
 See the README section on reliable window activation. The three strategies are deliberate: which
 one succeeds varies by environment, so none of them should be removed as redundant.
+
+### Keyboard shortcuts for numbered tabs
+
+A shortcut does what a click on the tab does, and nothing more: `MainForm.ClickTabAt` calls the
+same `ClickTab` a click does. A number is a position in the row, counted from the left, and it is
+drawn on the tab, because positions shift as windows open and close and the user has to be able to
+see which window a key reaches.
+
+The keys are a fixed list in `Core/Shortcuts/TabShortcuts.cs`, and the setting is off by default.
+`RegisterHotKey` takes a combination away from every other application while the bar runs, and
+none is free: Word, Chrome, Excel, File Explorer and the Windows taskbar between them use Ctrl, Ctrl+Shift
+and the Windows key with a digit or an F key. Ctrl+Alt with a digit is not offered at all, because
+Windows treats AltGr as Ctrl+Alt and the bar would stop AltGr typing characters on European
+layouts. F12 is reserved for the debugger.
+
+There is one set of shortcuts for the whole application, so `BarHost` holds them, through a
+message-only window in `Services/TabHotkeys.cs`; a bar comes and goes with its monitor. A number
+reaches the bar of the monitor that holds the foreground window, placed by the same
+`MonitorMap.Owner` that deals windows to the bars. A combination another application already holds
+is reported once, in a notification from the tray icon, and the others stay registered.
 
 ### Too many tabs to fit
 
@@ -756,6 +779,7 @@ for the whole session. Ownership is therefore written down rather than assumed.
 | The application menu, the `NotifyIcon`, the timer | `BarHost` | `BarHost.ReleaseResources` |
 | The tray icon handle from `ExtractIconExW` | `BarHost` | `DestroyIcon` in `BarHost.ReleaseResources` |
 | Event hooks from `SetWinEventHook` | `_hooks` in `BarHost` | `UnhookWinEvent` in `BarHost.ReleaseResources` |
+| Hot keys from `RegisterHotKey`, and the window they belong to | `_hotkeys` in `BarHost` | `TabHotkeys.Dispose`, from `BarHost.ReleaseResources` |
 | The bars themselves | `_bars` in `BarHost` | `CloseForHost` when a monitor goes, and in `BarHost.ReleaseResources` |
 | `Font`, `ToolTip`, the tab menu, the preview window | each `MainForm` | `MainForm.ReleaseResources` |
 | The AppBar registration | each `MainForm` | `UnregisterAppBar` in `MainForm.ReleaseResources` |

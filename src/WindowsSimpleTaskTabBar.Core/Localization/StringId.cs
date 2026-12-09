@@ -105,6 +105,10 @@ public enum StringId
     PreviewEnable,
     PreviewNote,
 
+    ShortcutsGroup,
+    ShortcutsOff,
+    ShortcutsTaken,
+
     UpdatesGroup,
     UpdatesEnable,
     UpdatesNote,

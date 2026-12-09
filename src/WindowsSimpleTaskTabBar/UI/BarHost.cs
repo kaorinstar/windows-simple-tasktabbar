@@ -8,6 +8,7 @@ using WindowsSimpleTaskTabBar.Core.Focus;
 using WindowsSimpleTaskTabBar.Core.Localization;
 using WindowsSimpleTaskTabBar.Core.Monitors;
 using WindowsSimpleTaskTabBar.Core.Settings;
+using WindowsSimpleTaskTabBar.Core.Shortcuts;
 using WindowsSimpleTaskTabBar.Core.Update;
 using WindowsSimpleTaskTabBar.Interop;
 using WindowsSimpleTaskTabBar.Services;
@@ -154,6 +155,17 @@ internal sealed class BarHost : ApplicationContext
     private UpdateCheckResult _updateAnswer;
     private bool _updateAnswerAsked;
 
+    // The keyboard shortcuts for numbered tabs, created the first time a key set is chosen, and
+    // the key set they currently hold. Off until then, which registers nothing.
+    [SuppressMessage("Usage", "CA2213:Disposable fields should be disposed",
+        Justification = "Disposed in ReleaseResources.")]
+    private TabHotkeys _hotkeys;
+    private TabShortcutKeys _appliedShortcuts = TabShortcutKeys.Off;
+
+    // Whether the balloon on screen is the update notice, which a click opens the release page
+    // for. The shortcut notice shares the tray icon and must not open it.
+    private bool _balloonIsUpdate;
+
     private bool _released;   // see ReleaseResources
 
     public BarHost()
@@ -191,6 +203,7 @@ internal sealed class BarHost : ApplicationContext
         SyncBars();
         RegisterHooks();
         Refresh();
+        ApplyShortcuts();
         _timer.Start();
     }
 
@@ -740,6 +753,8 @@ internal sealed class BarHost : ApplicationContext
         // remain are asked to lay themselves out again.
         SyncBars();
 
+        ApplyShortcuts();
+
         foreach (MainForm bar in _bars) bar.ApplySettingsChanged(resort, languageChanged);
 
         // Grouping is applied while a row is rebuilt, so a change to it shows on this refresh
@@ -862,7 +877,10 @@ internal sealed class BarHost : ApplicationContext
             Visible = true,
         };
 
-        _trayIcon.BalloonTipClicked += (_, __) => OpenReleasePage();
+        _trayIcon.BalloonTipClicked += (_, __) =>
+        {
+            if (_balloonIsUpdate) OpenReleasePage();
+        };
     }
 
     /// <summary>
@@ -1121,6 +1139,7 @@ internal sealed class BarHost : ApplicationContext
     {
         if (_trayIcon == null) return;
 
+        _balloonIsUpdate = true;
         _trayIcon.ShowBalloonTip(10000, AppName,
             _text.Format(StringId.UpdateNotice, tag), ToolTipIcon.Info);
     }
@@ -1165,6 +1184,93 @@ internal sealed class BarHost : ApplicationContext
     }
 
     // ---------------------------------------------------------------
+    // Keyboard shortcuts for numbered tabs
+    // ---------------------------------------------------------------
+
+    /// <summary>
+    /// Registers the key set the settings name, once it differs from the one already held.
+    /// </summary>
+    /// <remarks>
+    /// Only on a change, so that changing a colour does not give the combinations up and take
+    /// them again, and does not repeat the notice about the ones another application holds.
+    /// </remarks>
+    private void ApplyShortcuts()
+    {
+        TabShortcutKeys keys = _settings.TabShortcuts;
+        if (keys == _appliedShortcuts) return;
+        _appliedShortcuts = keys;
+
+        if (_hotkeys == null)
+        {
+            if (keys == TabShortcutKeys.Off) return;
+            _hotkeys = new TabHotkeys(OnTabShortcut);
+        }
+
+        List<string> taken = _hotkeys.Register(keys);
+        if (taken.Count > 0) ShowShortcutsTakenNotice(taken);
+    }
+
+    /// <summary>
+    /// Says which combinations another application already holds. The rest are registered and
+    /// work, so this is a notice rather than a dialog.
+    /// </summary>
+    private void ShowShortcutsTakenNotice(List<string> taken)
+    {
+        if (_trayIcon == null) return;
+
+        _balloonIsUpdate = false;
+        _trayIcon.ShowBalloonTip(10000, AppName,
+            _text.Format(StringId.ShortcutsTaken, string.Join(", ", taken)), ToolTipIcon.Warning);
+    }
+
+    /// <summary>
+    /// Does what a click on the tab with that number does, on the bar of the monitor the user is
+    /// working on.
+    /// </summary>
+    private void OnTabShortcut(int number)
+    {
+        if (_released) return;
+
+        int index = TabShortcuts.IndexFor(number);
+        if (index < 0) return;
+
+        BarForForeground()?.ClickTabAt(index);
+    }
+
+    /// <summary>
+    /// The bar on the monitor that holds the foreground window, or the primary monitor's bar
+    /// when there is no foreground window to go by.
+    /// </summary>
+    /// <remarks>
+    /// The foreground window rather than the pointer: someone using the keyboard is looking at
+    /// the window they are typing into, and the pointer can be anywhere. The window is placed by
+    /// the same rule that deals windows to the bars, so a number reaches the bar the foreground
+    /// window's own tab is on.
+    /// </remarks>
+    private MainForm BarForForeground()
+    {
+        if (_bars.Count == 0) return null;
+        if (_bars.Count == 1) return _bars[0];
+
+        IntPtr foreground = NativeMethods.GetForegroundWindow();
+        if (foreground == IntPtr.Zero) return _bars[0];
+
+        foreach (MainForm bar in _bars)
+            if (bar.Handle == foreground) return bar;
+
+        var boxes = new List<MonitorBox>(_bars.Count);
+        foreach (MainForm bar in _bars)
+        {
+            Rectangle bounds = bar.Monitor;
+            boxes.Add(new MonitorBox(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom));
+        }
+
+        WindowService.RestoredBounds(foreground, out int left, out int top, out int right, out int bottom);
+        int monitor = MonitorMap.Owner(left, top, right, bottom, boxes);
+        return monitor >= 0 ? _bars[monitor] : _bars[0];
+    }
+
+    // ---------------------------------------------------------------
     // Cleanup
     // ---------------------------------------------------------------
 
@@ -1181,6 +1287,9 @@ internal sealed class BarHost : ApplicationContext
 
         _timer.Stop();
         _timer.Dispose();
+
+        _hotkeys?.Dispose();
+        _hotkeys = null;
 
         foreach (IntPtr hook in _hooks)
             NativeMethods.UnhookWinEvent(hook);

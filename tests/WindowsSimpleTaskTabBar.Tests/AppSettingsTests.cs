@@ -1,5 +1,6 @@
 using WindowsSimpleTaskTabBar.Core.Localization;
 using WindowsSimpleTaskTabBar.Core.Settings;
+using WindowsSimpleTaskTabBar.Core.Shortcuts;
 using Xunit;
 
 namespace WindowsSimpleTaskTabBar.Tests;
@@ -13,6 +14,56 @@ public class AppSettingsTests
 
         Assert.Equal(BarHeightMode.Standard, settings.BarHeight);
         Assert.Equal(AppSettings.CurrentSchema, settings.Schema);
+    }
+
+    [Fact]
+    public void TabShortcutsAreOffByDefault()
+    {
+        // Every key set takes combinations from other applications, so none is taken unasked.
+        Assert.Equal(TabShortcutKeys.Off, new AppSettings().TabShortcuts);
+    }
+
+    [Fact]
+    public void AnUnknownTabShortcutKeySetFallsBackToOff()
+    {
+        var settings = new AppSettings { TabShortcuts = (TabShortcutKeys)99 };
+
+        Assert.Equal(TabShortcutKeys.Off, settings.Normalized().TabShortcuts);
+    }
+
+    [Fact]
+    public void NormalizingKeepsTheChosenTabShortcuts()
+    {
+        var settings = new AppSettings { TabShortcuts = TabShortcutKeys.AltDigit };
+
+        settings.Normalize();
+
+        Assert.Equal(TabShortcutKeys.AltDigit, settings.TabShortcuts);
+    }
+
+    [Fact]
+    public void TheTabShortcutsSurviveTheSettingsFile()
+    {
+        var written = new AppSettings { TabShortcuts = TabShortcutKeys.ControlAltFunction };
+        var serializer = new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(AppSettings));
+
+        using var stream = new System.IO.MemoryStream();
+        serializer.WriteObject(stream, written.Normalized());
+        stream.Position = 0;
+        var read = (AppSettings)serializer.ReadObject(stream);
+
+        Assert.Equal(TabShortcutKeys.ControlAltFunction, read.Normalized().TabShortcuts);
+    }
+
+    [Fact]
+    public void ASettingsFileWrittenBeforeTabShortcutsReadsAsOff()
+    {
+        var serializer = new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(AppSettings));
+
+        using var stream = new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes("{\"Schema\":11}"));
+        var read = (AppSettings)serializer.ReadObject(stream);
+
+        Assert.Equal(TabShortcutKeys.Off, read.Normalized().TabShortcuts);
     }
 
     [Fact]

@@ -32,6 +32,13 @@ three-step activation strategy — see [Reliable window activation](#reliable-wi
   one entry that adds the bar to the Start menu (or removes it again). The entry is for the
   portable ZIP and the bare executable. With it, typing the name in the Start menu starts the bar
   again after Exit.
+- **Press a shortcut to switch to a tab** — an option in the settings. Choose Ctrl+F1 - F9,
+  Ctrl+Alt+F1 - F9 or Alt+1 - 9, and the first nine tabs show their number. The key with that
+  number does what a click on the tab does, from whatever application has focus, on the bar of
+  the display you are working on. It is off until you choose a set, because each set stops the
+  same keys working in other applications while the bar runs: Word uses Ctrl+F1 to show or hide
+  the ribbon, for example. If another application already holds one of the keys, the bar says
+  which.
 - **Scroll the wheel over the bar, or click the arrows at either end** — moves the row when
   there are more tabs than fit. The row also follows the window you switch to.
 - **Group tabs by application** — an option in the settings. Windows of one application sit
