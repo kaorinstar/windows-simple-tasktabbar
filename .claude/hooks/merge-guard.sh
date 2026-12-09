@@ -1,23 +1,23 @@
 #!/bin/sh
-# PreToolUse(Bash) の前段。判定はしない。Node を起こすかどうかだけを決める。
+# The front end of the PreToolUse(Bash) hook. It decides nothing except whether to start Node.
 #
-# なぜ sh を挟むか: PreToolUse は Bash の呼び出しのたびに走る。merge-guard.mjs を直接掛けると、
-# ls や cat を含むすべての Bash が Node の起動を待つ（Windows で 1 回 0.7〜1.9 秒の実測がある）。
-# merge-guard.mjs が確認を出すのは、入力に gh か merge の語があるときだけなので、それ以外では Node を起こさない。
+# Why sh sits in front: PreToolUse runs on every Bash call. Attaching merge-guard.mjs directly makes
+# every Bash call, ls and cat included, wait for Node to start (0.7-1.9 s per call was measured on Windows).
+# merge-guard.mjs only acts when the input contains gh or merge, so Node is not started otherwise.
 #
-# ここで「本当にマージか」を判定してはいけない。引用符やヒアドキュメントの扱いは merge-guard.mjs が決める。
-# 絞り込みを広げすぎると確認を出すべきものを見落とす。迷ったら Node に渡す。
+# Do not decide here whether a command really merges. merge-guard.mjs handles quotes and heredocs.
+# Narrowing this filter too far misses what should be stopped. When in doubt, hand it to Node.
 #
-# 出力と終了コード: Node のものをそのまま返す。Node を起こさなければ何も出さずに 0。
+# Output and exit code: Node's, passed through. When Node is not started, nothing and 0.
 set -u
 
 INPUT=$(cat)
 
-# grep を呼ばない。プロセスを 1 つ起こすだけで、Bash の呼び出しのたびに時間が増えるため。
+# No grep: starting one more process adds time to every Bash call.
 case "$INPUT" in
     *gh*|*[Mm][Ee][Rr][Gg][Ee]*) ;;
     *) exit 0 ;;
 esac
 
-# MERGE_GUARD_NODE は試験だけが使う。Node を起こしたかを、node を差し替えて確かめるため。
+# MERGE_GUARD_NODE is used by the tests only, to replace node and see whether it was started.
 printf '%s' "$INPUT" | "${MERGE_GUARD_NODE:-node}" "$(dirname "$0")/merge-guard.mjs"
