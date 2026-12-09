@@ -24,12 +24,11 @@ on:
   push:
     branches: [main]
   # The three default types plus ready_for_review, so that marking a draft ready runs the job.
-  # A pull request that changes only Markdown runs nothing: paths-ignore applies only when every
-  # changed file matches (#148).
+  # A pull request that changes only Markdown skips the job through the changes job below rather
+  # than through paths-ignore here (#148, #165).
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
-    paths-ignore: ['**/*.md']
   schedule:
     # Mondays, 03:17 UTC. Not on the hour: everything scheduled there queues behind everything
     # else scheduled there.
@@ -40,10 +39,52 @@ permissions:
   contents: read
 
 jobs:
+  # Lists the files a pull request changes, so that the job below is skipped when they are all
+  # Markdown. The skip is made here, by a job, rather than by paths-ignore on the trigger: a workflow
+  # skipped by a path filter reports no check at all, and the ruleset on main requires the check of
+  # the job below, so a Markdown-only pull request could never be merged. A job skipped by its `if`
+  # reports success instead (#165; GitHub's "Handling skipped but required checks").
+  changes:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+    steps:
+      - name: Decide whether anything other than Markdown changed
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPOSITORY: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          CHANGED: ${{ github.event.pull_request.changed_files }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(gh api --paginate "repos/$REPOSITORY/pulls/$NUMBER/files" --jq '.[] | .filename, (.previous_filename // empty)')
+          count=$(printf '%s\n' "$files" | grep -c . || true)
+          # The list stops at 3,000 files. A list shorter than the pull request counts as code.
+          if [ "$count" -lt "$CHANGED" ] || printf '%s\n' "$files" | grep -qv '\.md$'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
   analyse:
     # Not run while the pull request is a draft, so that pushes made mid-work cost nothing (#148).
-    # Pushes, the weekly schedule and manual runs are unaffected.
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    # Pushes, the weekly schedule and manual runs are unaffected. A failed changes job leaves code
+    # empty, which runs this job rather than skipping it into a success; !cancelled() is what lets
+    # it run after that failure.
+    needs: changes
+    if: >-
+      !cancelled()
+      && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+      && needs.changes.outputs.code != 'false'
     runs-on: ubuntu-latest
     permissions:
       contents: read
