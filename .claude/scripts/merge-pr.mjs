@@ -70,7 +70,7 @@ export function parseArgs(argv) {
  * @param {{pull: any, checkRuns: any[], status: any, threads: any[]}} state The pull request and its checks.
  * @returns {string[]} The reasons in Japanese. Empty when the pull request can be merged.
  */
-export function blockers({ pull, checkRuns, checkTotal = checkRuns.length, workflows = 0, status, threads }) {
+export function blockers({ pull, checkRuns, checkTotal = checkRuns.length, workflows = [], status, threads }) {
   const reasons = [];
   if ("open" !== pull.state) {
     reasons.push("The pull request is not open.");
@@ -82,8 +82,10 @@ export function blockers({ pull, checkRuns, checkTotal = checkRuns.length, workf
     reasons.push(`There are ${checkTotal} checks, more than one request can read.`);
   }
   // Right after a push or after a pull request is opened, the checks may not exist yet even though there are workflows.
-  if (0 === checkRuns.length && 0 === (status?.total_count ?? 0) && 0 < workflows) {
-    reasons.push("No checks have been created yet. Run this again once CI has reported.");
+  if (0 === checkRuns.length && 0 === (status?.total_count ?? 0) && 0 < workflows.length) {
+    reasons.push(
+      `No checks have been created yet (workflows that run on this pull request: ${workflows.join(", ")}). Run this again once CI has reported.`,
+    );
   }
   const running = checkRuns.filter((run) => "completed" !== run.status).map((run) => run.name);
   if (0 < running.length) {
@@ -107,19 +109,385 @@ export function blockers({ pull, checkRuns, checkTotal = checkRuns.length, workf
   return reasons;
 }
 
+// GitHub matches paths filters against the first 300 changed files of a pull request only.
+const PATH_FILTER_FILE_LIMIT = 300;
+const PULL_REQUEST_EVENTS = new Set(["pull_request", "pull_request_target"]);
+// Events that never put a check on the head commit of a pull request. Any event not listed here is assumed to.
+const IGNORED_EVENTS = new Set([
+  "branch_protection_rule",
+  "delete",
+  "discussion",
+  "discussion_comment",
+  "fork",
+  "gollum",
+  "issue_comment",
+  "issues",
+  "label",
+  "merge_group",
+  "milestone",
+  "page_build",
+  "public",
+  "registry_package",
+  "release",
+  "repository_dispatch",
+  "schedule",
+  "watch",
+  "workflow_call",
+  "workflow_dispatch",
+]);
+const FILTER_KEYS = new Set(["paths", "paths-ignore", "branches", "branches-ignore"]);
+const PUSH_FILTER_KEYS = new Set([...FILTER_KEYS, "tags", "tags-ignore"]);
+// Keys that do not decide whether a workflow runs. types includes synchronize by default, and a list without it is not told apart here.
+const OTHER_KEYS = new Set(["types"]);
+// The cost of a match grows with the length of the pattern, so a pattern longer than this is not read.
+const PATTERN_LENGTH_LIMIT = 200;
+
 /**
- * Counts the active workflows written in .github/workflows/.
+ * Splits a GitHub filter pattern into tokens.
  *
- * Dependabot and other GitHub features add workflows under dynamic/, which never run on a pull request. Counting them
- * would stop every merge in a repository without CI.
+ * `*` matches anything but `/`, `**` matches anything, `**` followed by a slash matches zero or more folders, and
+ * `[...]` is a character class
+ * (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#filter-pattern-cheat-sheet).
+ * `?`, `+` and `\` change the character before them, which is not read here: such a pattern throws, and the caller
+ * then assumes the workflow may run.
  *
- * @param {{workflows?: {path?: string, state?: string}[]}} answer The answer of actions/workflows.
- * @returns {number} The number of workflows that can run on a pull request.
+ * @param {string} pattern The pattern without a leading `!`.
+ * @returns {Array<{kind: string, test?: (char: string) => boolean}>} The tokens.
  */
-function countPullRequestWorkflows(answer) {
-  return (answer.workflows ?? []).filter(
+function tokenize(pattern) {
+  if (PATTERN_LENGTH_LIMIT < pattern.length || /[?+\\]/.test(pattern)) {
+    throw new Error(`Unreadable pattern: ${pattern}`);
+  }
+  const tokens = [];
+  for (let i = 0; i < pattern.length; i++) {
+    const char = pattern[i];
+    if ("*" === char && "*" === pattern[i + 1] && "/" === pattern[i + 2]) {
+      // **/ matches zero or more folders, so **/README.md also matches the README.md at the top.
+      tokens.push({ kind: "folders" });
+      i += 2;
+    } else if ("*" === char && "*" === pattern[i + 1]) {
+      tokens.push({ kind: "any" });
+      i++;
+    } else if ("*" === char) {
+      tokens.push({ kind: "segment" });
+    } else if ("[" === char) {
+      const end = pattern.indexOf("]", i + 1);
+      if (-1 === end) {
+        throw new Error(`Unreadable pattern: ${pattern}`);
+      }
+      const set = new RegExp(`^${pattern.slice(i, end + 1)}$`);
+      tokens.push({ kind: "char", test: (value) => set.test(value) });
+      i = end;
+    } else {
+      tokens.push({ kind: "char", test: (value) => value === char });
+    }
+  }
+  return tokens;
+}
+
+/**
+ * Tells whether a GitHub filter pattern matches a whole path or branch name.
+ *
+ * The match is a table over pattern and value positions rather than a regular expression, so its time grows with the
+ * product of the two lengths and a pattern from a pull request cannot make it hang.
+ *
+ * @param {string} pattern The pattern without a leading `!`.
+ * @param {string} value The path or branch name.
+ * @returns {boolean} Whether the pattern matches.
+ */
+export function globMatches(pattern, value) {
+  const tokens = tokenize(pattern);
+  // matches[i][j] tells whether tokens[i] onward match all of value[j] onward.
+  const matches = Array.from({ length: tokens.length + 1 }, () => new Array(value.length + 1).fill(false));
+  matches[tokens.length][value.length] = true;
+  for (let i = tokens.length - 1; 0 <= i; i--) {
+    const token = tokens[i];
+    for (let j = value.length; 0 <= j; j--) {
+      const char = value[j];
+      if ("char" === token.kind) {
+        matches[i][j] = j < value.length && token.test(char) && matches[i + 1][j + 1];
+      } else if ("segment" === token.kind) {
+        matches[i][j] = matches[i + 1][j] || (j < value.length && "/" !== char && matches[i][j + 1]);
+      } else if ("any" === token.kind) {
+        matches[i][j] = matches[i + 1][j] || (j < value.length && matches[i][j + 1]);
+      } else {
+        let found = matches[i + 1][j];
+        for (let k = j; !found && k < value.length; k++) {
+          found = "/" === value[k] && matches[i + 1][k + 1];
+        }
+        matches[i][j] = found;
+      }
+    }
+  }
+  return matches[0][0];
+}
+
+/**
+ * Tells whether a filter list selects a value. A later pattern overrides an earlier one, and `!` excludes.
+ *
+ * @param {string[]} patterns The filter list.
+ * @param {string} value A path or a branch name.
+ * @returns {boolean} Whether the last pattern that matches includes the value.
+ */
+export function filterSelects(patterns, value) {
+  let selected = false;
+  for (const pattern of patterns) {
+    const negated = pattern.startsWith("!");
+    if (globMatches(negated ? pattern.slice(1) : pattern, value)) {
+      selected = !negated;
+    }
+  }
+  return selected;
+}
+
+/**
+ * Reads one YAML scalar or flow sequence written on a single line.
+ *
+ * @param {string} text The value after the colon.
+ * @returns {string[] | null} The items, or null when the text is not a plain scalar or flow sequence.
+ */
+function readInlineList(text) {
+  const value = text.trim();
+  if ("" === value) {
+    return [];
+  }
+  // An unquoted *, & or ! is a YAML alias, anchor or tag, not part of a pattern.
+  const unquote = (item) => {
+    const trimmed = item.trim();
+    const quoted = trimmed.match(/^(['"])(.*)\1$/);
+    if (null !== quoted) {
+      return quoted[2];
+    }
+    return /^[*&!]/.test(trimmed) || /['"]/.test(trimmed) ? null : trimmed;
+  };
+  if (value.startsWith("[") && value.endsWith("]")) {
+    const inner = value.slice(1, -1).trim();
+    if ("" === inner) {
+      return [];
+    }
+    const items = inner.match(/\s*(?:'[^']*'|"[^"]*"|[^,'"]+)\s*(?:,|$)/g);
+    if (null === items || items.join("") !== inner) {
+      return null;
+    }
+    const values = items.map((item) => unquote(item.replace(/,$/, "")));
+    return values.includes(null) ? null : values;
+  }
+  if (/^[\w.*/'"!-][^:{}[\]]*$/.test(value)) {
+    const single = unquote(value);
+    return null === single ? null : [single];
+  }
+  return null;
+}
+
+/**
+ * Reads the triggers of a workflow file that can put a check on the head commit of a pull request.
+ *
+ * Only the forms these repositories use are read: `on:` as a scalar, a flow sequence, or a block mapping whose filters
+ * are scalars, flow sequences or block sequences. Events that never check the head commit are left out. Anything else
+ * returns null, and the caller then assumes the workflow may run, which keeps the merge blocked rather than letting it
+ * through.
+ *
+ * @param {string} text The workflow file.
+ * @returns {Map<string, Record<string, string[]>> | null} The pull_request, pull_request_target and push events and
+ *   their filters, or null.
+ */
+export function readTriggers(text) {
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\s+#.*$/, ""))
+    .filter((line) => "" !== line.trim() && !/^\s*#/.test(line));
+  const start = lines.findIndex((line) => /^(?:on|"on"|'on'|true):/.test(line));
+  if (-1 === start) {
+    return null;
+  }
+  const triggers = new Map();
+  const inline = lines[start].replace(/^[^:]+:/, "");
+  if ("" !== inline.trim()) {
+    const events = readInlineList(inline);
+    if (null === events) {
+      return null;
+    }
+    for (const event of events) {
+      if (PULL_REQUEST_EVENTS.has(event) || "push" === event) {
+        triggers.set(event, {});
+      } else if (!IGNORED_EVENTS.has(event)) {
+        return null;
+      }
+    }
+    return triggers;
+  }
+  const body = [];
+  for (const line of lines.slice(start + 1)) {
+    if (!/^\s/.test(line)) {
+      break;
+    }
+    body.push(line);
+  }
+  const indentOf = (line) => line.match(/^\s*/)[0].length;
+  const eventIndent = body.length > 0 ? indentOf(body[0]) : 0;
+  for (let i = 0; i < body.length; i++) {
+    if (indentOf(body[i]) !== eventIndent) {
+      continue;
+    }
+    const match = body[i].trim().match(/^([\w-]+):(.*)$/);
+    if (null === match) {
+      return null;
+    }
+    const [, event, rest] = match;
+    if (IGNORED_EVENTS.has(event)) {
+      continue;
+    }
+    if (!PULL_REQUEST_EVENTS.has(event) && "push" !== event) {
+      return null;
+    }
+    if ("" !== rest.trim() && "{}" !== rest.trim() && "null" !== rest.trim()) {
+      return null;
+    }
+    const allowed = "push" === event ? PUSH_FILTER_KEYS : FILTER_KEYS;
+    const filters = {};
+    let key = null;
+    for (let j = i + 1; j < body.length && indentOf(body[j]) > eventIndent; j++) {
+      const item = body[j].trim();
+      if (item.startsWith("- ")) {
+        if (null === key || null === filters[key]) {
+          return null;
+        }
+        const values = readInlineList(item.slice(2));
+        if (null === values || 1 !== values.length) {
+          return null;
+        }
+        filters[key].push(values[0]);
+        continue;
+      }
+      const option = item.match(/^([\w-]+):(.*)$/);
+      if (null === option) {
+        return null;
+      }
+      key = option[1];
+      if (OTHER_KEYS.has(key)) {
+        filters[key] = null;
+        continue;
+      }
+      if (!allowed.has(key)) {
+        return null;
+      }
+      const values = readInlineList(option[2]);
+      if (null === values) {
+        return null;
+      }
+      filters[key] = values;
+    }
+    for (const name of Object.keys(filters)) {
+      if (null === filters[name]) {
+        delete filters[name];
+      } else if (0 === filters[name].length) {
+        // How GitHub treats an empty filter has not been checked, so it blocks the merge.
+        return null;
+      }
+    }
+    triggers.set(event, filters);
+  }
+  return triggers;
+}
+
+/**
+ * Tells whether a workflow can put a check on the head commit of a pull request, judged by its triggers and filters.
+ *
+ * A push is judged by the head branch alone. Its paths filters compare the commits of each push, which can differ from
+ * the files of the pull request, so they are not used to rule the workflow out.
+ *
+ * @param {Map<string, Record<string, string[]>> | null} triggers The triggers, or null when they could not be read.
+ * @param {{base: string, head: string, files: string[], filesComplete: boolean}} change The base and head branches
+ *   and the changed files.
+ * @returns {boolean} False only when the workflow surely does not run.
+ */
+export function mayRunOnPullRequest(triggers, { base, head, files, filesComplete }) {
+  if (null === triggers) {
+    return true;
+  }
+  for (const [event, filters] of triggers) {
+    const isPush = "push" === event;
+    const hasBranches = filters.branches || filters["branches-ignore"];
+    // A push filtered by tags alone does not run for a push to a branch.
+    if (isPush && !hasBranches && (filters.tags || filters["tags-ignore"])) {
+      continue;
+    }
+    const branch = isPush ? head : base;
+    if (filters.branches && !filterSelects(filters.branches, branch)) {
+      continue;
+    }
+    if (filters["branches-ignore"] && filterSelects(filters["branches-ignore"], branch)) {
+      continue;
+    }
+    if (isPush) {
+      return true;
+    }
+    const paths = filters.paths;
+    const ignored = filters["paths-ignore"];
+    if (!paths && !ignored) {
+      return true;
+    }
+    if (!filesComplete) {
+      return true;
+    }
+    if (paths && files.some((file) => filterSelects(paths, file))) {
+      return true;
+    }
+    if (ignored && files.some((file) => !filterSelects(ignored, file))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Lists the workflows that can still produce checks on the pull request.
+ *
+ * Dependabot and other GitHub features add workflows under dynamic/, which never run on a pull request. A workflow
+ * whose triggers or path filters exclude the pull request produces no check either, so a pull request that changes
+ * only Markdown can have no checks at all.
+ *
+ * @param {(args: string[]) => string} gh The gh runner.
+ * @param {string} repo The repository.
+ * @param {any} pull The pull request.
+ * @returns {string[]} The paths of the workflows that may run.
+ */
+function workflowsThatMayRun(gh, repo, pull) {
+  const active = (api(gh, [`repos/${repo}/actions/workflows?per_page=${PER_PAGE}`]).workflows ?? []).filter(
     (workflow) => "active" === workflow.state && String(workflow.path ?? "").startsWith(".github/workflows/"),
-  ).length;
+  );
+  if (0 === active.length) {
+    return [];
+  }
+  const files = [];
+  const changed = pull.changed_files ?? Infinity;
+  let fetched = 0;
+  if (changed <= PATH_FILTER_FILE_LIMIT) {
+    for (let page = 1; fetched < changed; page++) {
+      const batch = api(gh, [`repos/${repo}/pulls/${pull.number}/files?per_page=${PER_PAGE}&page=${page}`]);
+      if (0 === batch.length) {
+        break;
+      }
+      fetched += batch.length;
+      files.push(...batch.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean)));
+    }
+  }
+  const change = { base: pull.base.ref, head: pull.head.ref, files, filesComplete: changed <= fetched };
+  // pull_request runs the head version of a workflow and pull_request_target the base version. Both are read, and either one running blocks the merge.
+  const refs = [pull.head.sha, pull.base.sha ?? pull.base.ref];
+  return active
+    .filter((workflow) =>
+      refs.some((ref) => {
+        try {
+          const content = api(gh, [`repos/${repo}/contents/${workflow.path}?ref=${ref}`]).content ?? "";
+          return mayRunOnPullRequest(readTriggers(Buffer.from(content, "base64").toString("utf8")), change);
+        } catch {
+          // A workflow or pattern that cannot be read counts as one that may run, so the merge is blocked rather than let through.
+          return true;
+        }
+      }),
+    )
+    .map((workflow) => workflow.path);
 }
 
 /**
@@ -194,7 +562,7 @@ export function run(argv, { gh = runGh, log = console.log } = {}) {
   let pull;
   let checkRuns;
   let checkTotal;
-  let workflows = 0;
+  let workflows = [];
   let status;
   let threads;
   try {
@@ -204,11 +572,13 @@ export function run(argv, { gh = runGh, log = console.log } = {}) {
     checkRuns = runs.check_runs;
     checkTotal = runs.total_count ?? checkRuns.length;
     if (0 === checkRuns.length) {
-      workflows = countPullRequestWorkflows(api(gh, [`repos/${repo}/actions/workflows?per_page=${PER_PAGE}`]));
+      workflows = workflowsThatMayRun(gh, repo, pull);
     }
     status = readStatus(gh, repo, sha);
     if (null === status) {
-      log("The legacy commit status could not be read for lack of permission. The check runs decide.");
+      log(
+        "The legacy commit status could not be read for lack of permission. The check runs decide.",
+      );
     }
     threads = readThreads(gh, repo, number);
   } catch (error) {
