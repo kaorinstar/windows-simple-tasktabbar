@@ -86,6 +86,7 @@ public class LocalizationTests
             StringId.UpdateAvailableAsk,
             StringId.UpdateUpToDate,
             StringId.UpdateNotice,
+            StringId.ShortcutsTaken,
         };
 
         IReadOnlyDictionary<StringId, string> table = UiStrings.Table(code);

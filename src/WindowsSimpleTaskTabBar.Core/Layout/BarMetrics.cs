@@ -66,6 +66,18 @@ public sealed class BarMetrics
 
     public int TabMaxWidth { get; private set; }
 
+    /// <summary>
+    /// Room for the shortcut number drawn before a tab's icon. One digit is about half as wide
+    /// as the font is tall; two thirds leaves it a little air.
+    /// </summary>
+    public int ShortcutNumberWidth { get; private set; }
+
+    /// <summary>
+    /// <see cref="TabMinWidth"/> with room for the shortcut number as well, used while shortcuts
+    /// are on, so the number is added to a tab rather than taken out of its title.
+    /// </summary>
+    public int TabMinWidthWithShortcut { get; private set; }
+
     /// <summary>Space between the ends of the bar and the first and last tabs.</summary>
     public int OuterMargin { get; private set; }
 
@@ -118,6 +130,10 @@ public sealed class BarMetrics
         // drawn with TextFormatFlags.NoPadding, so all of this reaches the characters themselves.
         metrics.TabMinWidth = metrics.Padding * 2 + metrics.IconSize + metrics.SmallGap
                               + metrics.FontPixels * (TitleCharacters + EllipsisCharacters);
+
+        metrics.ShortcutNumberWidth = (metrics.FontPixels * 2 + 2) / 3;
+        metrics.TabMinWidthWithShortcut = metrics.TabMinWidth + metrics.ShortcutNumberWidth
+                                          + metrics.SmallGap;
 
         return metrics;
     }

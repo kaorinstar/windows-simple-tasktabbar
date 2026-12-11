@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
@@ -9,6 +10,7 @@ using WindowsSimpleTaskTabBar.Core.Localization;
 using WindowsSimpleTaskTabBar.Core.Ordering;
 using WindowsSimpleTaskTabBar.Core.Preview;
 using WindowsSimpleTaskTabBar.Core.Settings;
+using WindowsSimpleTaskTabBar.Core.Shortcuts;
 using WindowsSimpleTaskTabBar.Core.Theme;
 using WindowsSimpleTaskTabBar.Interop;
 using WindowsSimpleTaskTabBar.Services;
@@ -524,7 +526,30 @@ public class MainForm : Form
         ApplyTheme();             // the colour setting may have changed
         RebuildMetrics();
         UpdateAppBarPosition();   // the reserved area changes, so other windows resize with it
+
+        // The tab shortcuts add a number to a tab and widen its narrowest size, which changes
+        // neither the bar's size nor its rows, so nothing above lays the tabs out again for it.
+        LayoutTabs();
+        Invalidate();
     }
+
+    /// <summary>
+    /// Does what a click on the tab at <paramref name="index"/> in the row does, for the keyboard
+    /// shortcut with that tab's number. Nothing happens when the row is shorter than that.
+    /// </summary>
+    internal void ClickTabAt(int index)
+    {
+        if (index < 0 || index >= _tabs.Count) return;
+        ClickTab(_tabs[index]);
+    }
+
+    /// <summary>
+    /// The narrowest a tab may be: wider by the shortcut number while shortcuts are on, so the
+    /// number is added to a tab rather than taken out of its title.
+    /// </summary>
+    private int TabMinWidth => _settings.TabShortcuts == TabShortcutKeys.Off
+        ? _metrics.TabMinWidth
+        : _metrics.TabMinWidthWithShortcut;
 
     /// <summary>Moves the bar onto its monitor's rectangle, after a display change.</summary>
     /// <remarks>
@@ -1062,7 +1087,7 @@ public class MainForm : Form
         // Narrowing the space can only make scrolling more likely, so this settles in two passes.
         int available = ClientSize.Width - margin * 2;
         _strip = TabStrip.Measure(available, _tabs.Count, gap,
-            _metrics.TabMinWidth, _metrics.TabMaxWidth);
+            TabMinWidth, _metrics.TabMaxWidth);
 
         int contentLeft = margin;
         if (_strip.CanScroll)
@@ -1072,7 +1097,7 @@ public class MainForm : Form
             available -= button * 2;
 
             _strip = TabStrip.Measure(available, _tabs.Count, gap,
-                _metrics.TabMinWidth, _metrics.TabMaxWidth);
+                TabMinWidth, _metrics.TabMaxWidth);
 
             _scrollLeftButton = new Rectangle(margin, top, button, height);
             _scrollRightButton = new Rectangle(
@@ -1360,11 +1385,27 @@ public class MainForm : Form
 
         int padding = _metrics.Padding;
         int iconSize = _metrics.IconSize;
-        int textLeft = tab.Bounds.Left + padding;
+        int contentLeft = tab.Bounds.Left + padding;
+
+        // The shortcut number goes first, before the icon, so it stands apart from the title
+        // rather than reading as part of it.
+        int number = TabShortcuts.NumberAt(_settings.TabShortcuts, index);
+        if (number > 0)
+        {
+            var numberRect = new Rectangle(contentLeft, tab.Bounds.Top,
+                _metrics.ShortcutNumberWidth, tab.Bounds.Height);
+            TextRenderer.DrawText(g, number.ToString(CultureInfo.InvariantCulture), _font, numberRect,
+                tab.Active ? _cTextActive : _cText,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter
+                | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+            contentLeft = numberRect.Right + _metrics.SmallGap;
+        }
+
+        int textLeft = contentLeft;
 
         if (tab.Icon != null)
         {
-            var iconRect = new Rectangle(tab.Bounds.Left + padding,
+            var iconRect = new Rectangle(contentLeft,
                 tab.Bounds.Top + (tab.Bounds.Height - iconSize) / 2, iconSize, iconSize);
             g.DrawIcon(tab.Icon, iconRect);
             textLeft = iconRect.Right + _metrics.SmallGap;

@@ -56,6 +56,8 @@ windows-simple-tasktabbar/
 │   │   ├── Settings/
 │   │   │   ├── AppGroup.cs        利用者が作った1つのグループ
 │   │   │   └── AppSettings.cs     設定項目と既定値
+│   │   ├── Shortcuts/
+│   │   │   └── TabShortcuts.cs    番号付きのタブに届くキー
 │   │   ├── Theme/
 │   │   │   └── BarPalette.cs      設定から決まる描画色
 │   │   └── Update/
@@ -70,6 +72,7 @@ windows-simple-tasktabbar/
 │       ├── Services/
 │       │   ├── ProcessInfoCache.cs  ウィンドウごとの実行ファイルの記憶
 │       │   ├── SettingsStore.cs   設定ファイルの読み書き
+│       │   ├── TabHotkeys.cs      タブのショートカットの登録と、押されたことの受け取り
 │       │   ├── UpdateService.cs   GitHubへの最新リリースの問い合わせ
 │       │   └── WindowService.cs   ウィンドウの列挙・前面化・終了
 │       └── UI/
@@ -246,6 +249,25 @@ Windows は最小化したウィンドウをおよそ (-32000, -32000) に退避
 各バーは自分のウィンドウハンドルに対して `GetDpiForWindow` を呼び、自分の `BarMetrics` を
 作ります。バーはウィンドウを作る前に自分のモニターの矩形を与えられるため、Windows がその
 モニター上にウィンドウを作り、最初の読み取りから正しい値になります。
+
+## 番号付きのタブに切り替えるショートカット
+
+ショートカットは、タブのクリックと同じ動きだけをします。`MainForm.ClickTabAt` は、クリックと
+同じ `ClickTab` を呼びます。番号は行の左から数えた位置です。ウィンドウを開け閉めすると位置が
+ずれるため、どのウィンドウに届くかを押す前に確かめられるよう、番号をタブに描きます。
+
+キーの組み合わせは `Core/Shortcuts/TabShortcuts.cs` の決まった一覧から選び、初期状態はオフです。
+`RegisterHotKey` は、バーが動いている間、その組み合わせをほかのすべてのアプリから取り上げます。
+空いている組み合わせはありません。Word、Chrome、Excel、エクスプローラー、Windows のタスクバーが、
+Ctrl、Ctrl+Shift、Windows キーと数字や F キーの組み合わせを使っています。Ctrl+Alt と数字の
+組み合わせは選択肢に入れていません。Windows は AltGr を Ctrl+Alt として扱うため、ヨーロッパの
+キー配列で AltGr による文字の入力ができなくなるからです。F12 はデバッガー用に予約されています。
+
+ショートカットはアプリ全体で1組なので、`BarHost` が `Services/TabHotkeys.cs` のメッセージ専用
+ウィンドウを通して持ちます。バーはモニターとともに増減するためです。番号は、前面のウィンドウが
+あるモニターのバーに届きます。どのモニターかは、ウィンドウをバーに振り分けるときと同じ
+`MonitorMap.Owner` で決めます。ほかのアプリがすでに使っている組み合わせは、通知領域のアイコン
+から1回だけお知らせし、残りの組み合わせは登録したままにします。
 
 ## 前面のタブの示し方
 
@@ -695,6 +717,7 @@ Windows は最小化されたウィンドウの中身を保持しており、`Dw
 | アプリのメニュー、通知領域アイコン、タイマー | `BarHost` | `BarHost.ReleaseResources` |
 | `ExtractIconExW` で得たアイコンハンドル | `BarHost` | `BarHost.ReleaseResources` の `DestroyIcon` |
 | `SetWinEventHook` のフック | `BarHost` の `_hooks` | `BarHost.ReleaseResources` の `UnhookWinEvent` |
+| `RegisterHotKey` のホットキーと、その受け取り用ウィンドウ | `BarHost` の `_hotkeys` | `BarHost.ReleaseResources` から呼ぶ `TabHotkeys.Dispose` |
 | バーそのもの | `BarHost` の `_bars` | モニターがなくなったときの `CloseForHost`、`BarHost.ReleaseResources` |
 | フォント、ツールチップ、タブのメニュー、プレビュー用ウィンドウ | 各 `MainForm` | `MainForm.ReleaseResources` |
 | AppBar の登録 | 各 `MainForm` | `MainForm.ReleaseResources` の `UnregisterAppBar` |

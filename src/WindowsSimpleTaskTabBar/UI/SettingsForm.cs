@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using WindowsSimpleTaskTabBar.Core.Grouping;
 using WindowsSimpleTaskTabBar.Core.Localization;
 using WindowsSimpleTaskTabBar.Core.Settings;
+using WindowsSimpleTaskTabBar.Core.Shortcuts;
 
 namespace WindowsSimpleTaskTabBar.UI;
 
@@ -52,6 +53,10 @@ internal sealed class SettingsForm : Form
     [SuppressMessage("Usage", "CA2213:Disposable fields should be disposed",
         Justification = "Owned by the Controls collection it is added to.")]
     private ComboBox _language;
+
+    [SuppressMessage("Usage", "CA2213:Disposable fields should be disposed",
+        Justification = "Owned by the Controls collection it is added to.")]
+    private ComboBox _shortcuts;
 
     [SuppressMessage("Usage", "CA2213:Disposable fields should be disposed",
         Justification = "Owned by the Controls collection it is added to.")]
@@ -427,7 +432,7 @@ internal sealed class SettingsForm : Form
         // spacing is what was given up for it, because it is the only height in this dialog
         // that says nothing.
         FlowLayoutPanel left = Column();
-        left.Controls.Add(BuildLanguageGroup());
+        left.Controls.Add(BuildLanguageAndShortcutsRow());
         left.Controls.Add(BuildHeightGroup());
         left.Controls.Add(BuildColourGroup());
         left.Controls.Add(BuildPriorityGroup());
@@ -1273,6 +1278,90 @@ internal sealed class SettingsForm : Form
     /// nothing else that would tell them a new version exists. The note says what the check does
     /// on the network, because a bar that had never spoken to anything now does.
     /// </remarks>
+    /// <summary>
+    /// The language box and the tab shortcuts box, side by side.
+    /// </summary>
+    /// <remarks>
+    /// Side by side rather than one above the other, because each holds a single drop-down and
+    /// is far narrower than the column. Stacked, the shortcuts box made the left column a box
+    /// taller, and the dialog no longer fitted a 1080p screen without a scrollbar, which is what
+    /// the two columns are there to prevent (#122). Here it costs width the column already had.
+    /// </remarks>
+    private FlowLayoutPanel BuildLanguageAndShortcutsRow()
+    {
+        GroupBox language = BuildLanguageGroup();
+        GroupBox shortcuts = BuildShortcutsGroup();
+
+        // The two boxes share the gap between them, and the shortcuts box takes the language
+        // box's top margin so the two stand level.
+        language.Margin = new Padding(language.Margin.Left, language.Margin.Top, 0, language.Margin.Bottom);
+        shortcuts.Margin = new Padding(language.Margin.Left, language.Margin.Top,
+            shortcuts.Margin.Right, language.Margin.Bottom);
+
+        var row = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.LeftToRight,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false,
+            Margin = new Padding(0),
+        };
+        row.Controls.Add(language);
+        row.Controls.Add(shortcuts);
+        return row;
+    }
+
+    /// <remarks>
+    /// A drop-down of fixed key sets rather than a field that captures a key: no combination is
+    /// free of other applications, and choosing between a few named ones is a decision a person
+    /// can make, where a typed one would need checking against everything it could break (#122).
+    /// The key names are not translated; <see cref="TabShortcuts"/> says why.
+    /// </remarks>
+    private GroupBox BuildShortcutsGroup()
+    {
+        _shortcuts = new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Margin = new Padding(4, 4, 4, 4),
+        };
+
+        foreach (TabShortcutKeys keys in TabShortcuts.Choices)
+        {
+            _shortcuts.Items.Add(keys == TabShortcutKeys.Off
+                ? _text[StringId.ShortcutsOff]
+                : TabShortcuts.Describe(keys));
+        }
+
+        // Wide enough for the longest entry, measured as the language list is.
+        int widest = 0;
+        foreach (object item in _shortcuts.Items)
+            widest = Math.Max(widest, TextRenderer.MeasureText(item.ToString(), Font).Width);
+
+        _shortcuts.Width = widest + Font.Height * 3;
+        _shortcuts.SelectedIndexChanged += (_, __) => OnShortcutsChanged();
+
+        var content = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.TopDown,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(8, 4, 8, 4),
+            Dock = DockStyle.Fill,    // below the caption; see BuildLanguageGroup
+            WrapContents = false,
+        };
+        content.Controls.Add(_shortcuts);
+
+        var box = new GroupBox
+        {
+            Text = _text[StringId.ShortcutsGroup],
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Margin = new Padding(12, 4, 12, 4),
+        };
+        box.Controls.Add(content);
+        return box;
+    }
+
     private GroupBox BuildUpdatesGroup()
     {
         _checkForUpdates = new CheckBox
@@ -1347,6 +1436,7 @@ internal sealed class SettingsForm : Form
         _dark.Checked = _settings.Colours == ColourMode.Dark;
         _groupByApplication.Checked = _settings.GroupByApplication;
         _showWindowPreview.Checked = _settings.ShowWindowPreview;
+        _shortcuts.SelectedIndex = Math.Max(0, IndexOf(TabShortcuts.Choices, _settings.TabShortcuts));
         _groupDetail.Enabled = _settings.GroupByApplication;
 
         // Null means the setting was never chosen, which is on. See AppSettings.
@@ -1392,6 +1482,24 @@ internal sealed class SettingsForm : Form
         // Rebuilding disposes the box this call came from, so it waits until the change has
         // finished being handled, as the tick in the application list does.
         BeginInvoke(new Action(Rebuild));
+    }
+
+    private static int IndexOf(IReadOnlyList<TabShortcutKeys> choices, TabShortcutKeys keys)
+    {
+        for (int i = 0; i < choices.Count; i++)
+            if (choices[i] == keys) return i;
+        return -1;
+    }
+
+    private void OnShortcutsChanged()
+    {
+        if (_loading) return;
+
+        TabShortcutKeys keys = TabShortcuts.Choices[Math.Max(0, _shortcuts.SelectedIndex)];
+        if (keys == _settings.TabShortcuts) return;
+
+        _settings.TabShortcuts = keys;
+        _onChanged();
     }
 
     private void OnHeightChanged()

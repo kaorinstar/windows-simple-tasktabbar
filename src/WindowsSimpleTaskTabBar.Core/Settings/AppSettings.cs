@@ -1,5 +1,6 @@
 using WindowsSimpleTaskTabBar.Core.Grouping;
 using WindowsSimpleTaskTabBar.Core.Localization;
+using WindowsSimpleTaskTabBar.Core.Shortcuts;
 using WindowsSimpleTaskTabBar.Core.Update;
 
 namespace WindowsSimpleTaskTabBar.Core.Settings;
@@ -91,7 +92,7 @@ public class AppSettings
     /// The schema this instance was written with. Present from the first release so that a later
     /// version can tell an old file apart from a new one instead of guessing.
     /// </summary>
-    public const int CurrentSchema = 11;
+    public const int CurrentSchema = 12;
 
     /// <summary>How many accents a group can be marked with.</summary>
     public const int AccentCount = 8;
@@ -183,6 +184,16 @@ public class AppSettings
     /// two cannot be told apart, so the stored value is kept rather than overriding a choice.
     /// </remarks>
     public bool? AlwaysOnTop { get; set; } = true;
+
+    /// <summary>
+    /// Which keys switch to a numbered tab, or <see cref="TabShortcutKeys.Off"/>.
+    /// </summary>
+    /// <remarks>
+    /// Off by default, and a file written before this setting existed reads as off. Every key
+    /// set takes its combinations away from every other application while the bar runs, so
+    /// nothing is taken until the user has chosen what to give up (#122).
+    /// </remarks>
+    public TabShortcutKeys TabShortcuts { get; set; } = TabShortcutKeys.Off;
 
     /// <summary>
     /// Which language the interface is drawn in, as a language code, or
@@ -284,6 +295,7 @@ public class AppSettings
             GroupByApplication = GroupByApplication,
             ShowWindowPreview = ShowWindowPreview,
             AlwaysOnTop = AlwaysOnTop ?? true,
+            TabShortcuts = Shortcuts.TabShortcuts.IsKnown(TabShortcuts) ? TabShortcuts : TabShortcutKeys.Off,
             Language = Languages.Find(Language)?.Code ?? Languages.Automatic,
             Groups = NormalizedGroups(Groups),
             ApplicationPriority = NormalizedNames(ApplicationPriority, MaxPrioritizedApplications),
@@ -315,6 +327,7 @@ public class AppSettings
         GroupByApplication = tidy.GroupByApplication;
         ShowWindowPreview = tidy.ShowWindowPreview;
         AlwaysOnTop = tidy.AlwaysOnTop;
+        TabShortcuts = tidy.TabShortcuts;
         Language = tidy.Language;
         Groups = tidy.Groups;
         ApplicationPriority = tidy.ApplicationPriority;

@@ -130,6 +130,9 @@ public static class UiStrings
             + " no picture to show and keeps its title instead."
         },
 
+        { StringId.ShortcutsGroup, "Keyboard shortcuts for tabs" },
+        { StringId.ShortcutsOff, "Off" },
+        { StringId.ShortcutsTaken, "These shortcuts are already used by another application: {0}" },
         { StringId.UpdatesGroup, "Updates" },
         { StringId.UpdatesEnable, "Look for a new version when the bar starts" },
         {
@@ -255,6 +258,9 @@ public static class UiStrings
             + "最小化したウィンドウには表示できる画面がないため、題名だけを表示します。"
         },
 
+        { StringId.ShortcutsGroup, "タブのキーボード ショートカット" },
+        { StringId.ShortcutsOff, "オフ" },
+        { StringId.ShortcutsTaken, "次のショートカットはほかのアプリが使っているため、使えません: {0}" },
         { StringId.UpdatesGroup, "更新の確認" },
         { StringId.UpdatesEnable, "起動時に新しい版があるか確認する" },
         {
@@ -368,6 +374,9 @@ public static class UiStrings
         { StringId.PreviewEnable, "指针停在标签页上时显示窗口" },
         { StringId.PreviewNote, "同一个应用有多个外观相似的窗口时很有用。最小化的窗口没有可显示的画面，改为显示标题。" },
 
+        { StringId.ShortcutsGroup, "标签页键盘快捷方式" },
+        { StringId.ShortcutsOff, "关" },
+        { StringId.ShortcutsTaken, "以下快捷方式已被其他应用使用：{0}" },
         { StringId.UpdatesGroup, "更新" },
         { StringId.UpdatesEnable, "启动时检查是否有新版本" },
         {
@@ -480,6 +489,9 @@ public static class UiStrings
         { StringId.PreviewEnable, "指標停在索引標籤上時顯示視窗" },
         { StringId.PreviewNote, "同一個應用程式有多個外觀相似的視窗時很有用。最小化的視窗沒有可顯示的畫面，改為顯示標題。" },
 
+        { StringId.ShortcutsGroup, "索引標籤鍵盤快速鍵" },
+        { StringId.ShortcutsOff, "關閉" },
+        { StringId.ShortcutsTaken, "下列快速鍵已由其他應用程式使用：{0}" },
         { StringId.UpdatesGroup, "更新" },
         { StringId.UpdatesEnable, "啟動時檢查是否有新版本" },
         {
@@ -617,6 +629,9 @@ public static class UiStrings
             + " окна нет изображения, поэтому показывается его заголовок."
         },
 
+        { StringId.ShortcutsGroup, "Сочетания клавиш для вкладок" },
+        { StringId.ShortcutsOff, "Откл." },
+        { StringId.ShortcutsTaken, "Эти сочетания клавиш уже используются другим приложением: {0}" },
         { StringId.UpdatesGroup, "Обновления" },
         { StringId.UpdatesEnable, "Проверять новую версию при запуске панели" },
         {
@@ -762,6 +777,9 @@ public static class UiStrings
             + " Fenster hat kein Bild und zeigt stattdessen seinen Titel."
         },
 
+        { StringId.ShortcutsGroup, "Tastenkombinationen für Registerkarten" },
+        { StringId.ShortcutsOff, "Aus" },
+        { StringId.ShortcutsTaken, "Diese Tastenkombinationen werden bereits von einer anderen Anwendung verwendet: {0}" },
         { StringId.UpdatesGroup, "Updates" },
         { StringId.UpdatesEnable, "Beim Start der Leiste nach einer neuen Version suchen" },
         {
@@ -905,6 +923,9 @@ public static class UiStrings
             + " réduite n'a pas d'image à montrer et affiche son titre à la place."
         },
 
+        { StringId.ShortcutsGroup, "Raccourcis clavier des onglets" },
+        { StringId.ShortcutsOff, "Désactivé" },
+        { StringId.ShortcutsTaken, "Ces raccourcis clavier sont déjà utilisés par une autre application : {0}" },
         { StringId.UpdatesGroup, "Mises à jour" },
         { StringId.UpdatesEnable, "Rechercher une nouvelle version au démarrage de la barre" },
         {
@@ -1048,6 +1069,9 @@ public static class UiStrings
             + " minimizada no tiene imagen que mostrar y muestra su título en su lugar."
         },
 
+        { StringId.ShortcutsGroup, "Métodos abreviados de teclado para pestañas" },
+        { StringId.ShortcutsOff, "Desactivado" },
+        { StringId.ShortcutsTaken, "Otra aplicación ya usa estos métodos abreviados de teclado: {0}" },
         { StringId.UpdatesGroup, "Actualizaciones" },
         { StringId.UpdatesEnable, "Buscar una versión nueva al iniciar la barra" },
         {
@@ -1190,6 +1214,9 @@ public static class UiStrings
             + " não tem imagem para mostrar e exibe o título no lugar."
         },
 
+        { StringId.ShortcutsGroup, "Atalhos de teclado das guias" },
+        { StringId.ShortcutsOff, "Desativado" },
+        { StringId.ShortcutsTaken, "Estes atalhos de teclado já estão sendo usados por outro aplicativo: {0}" },
         { StringId.UpdatesGroup, "Atualizações" },
         { StringId.UpdatesEnable, "Procurar uma versão nova quando a barra iniciar" },
         {
@@ -1308,6 +1335,9 @@ public static class UiStrings
             + " 최소화된 창은 보여 줄 화면이 없어 제목을 대신 표시합니다."
         },
 
+        { StringId.ShortcutsGroup, "탭 바로 가기 키" },
+        { StringId.ShortcutsOff, "끔" },
+        { StringId.ShortcutsTaken, "다음 바로 가기 키는 다른 앱에서 이미 사용 중입니다: {0}" },
         { StringId.UpdatesGroup, "업데이트" },
         { StringId.UpdatesEnable, "표시줄을 시작할 때 새 버전 확인" },
         {
@@ -1449,6 +1479,9 @@ public static class UiStrings
             + " okno nie ma obrazu do pokazania i wyświetla swój tytuł."
         },
 
+        { StringId.ShortcutsGroup, "Skróty klawiaturowe kart" },
+        { StringId.ShortcutsOff, "Wyłączone" },
+        { StringId.ShortcutsTaken, "Te skróty klawiaturowe są już używane przez inną aplikację: {0}" },
         { StringId.UpdatesGroup, "Aktualizacje" },
         { StringId.UpdatesEnable, "Sprawdzaj nową wersję przy uruchamianiu paska" },
         {
@@ -1595,6 +1628,9 @@ public static class UiStrings
             + " ridotta a icona non ha un'immagine da mostrare e mostra il suo titolo."
         },
 
+        { StringId.ShortcutsGroup, "Tasti di scelta rapida per le schede" },
+        { StringId.ShortcutsOff, "Disattivato" },
+        { StringId.ShortcutsTaken, "Questi tasti di scelta rapida sono già usati da un'altra applicazione: {0}" },
         { StringId.UpdatesGroup, "Aggiornamenti" },
         { StringId.UpdatesEnable, "Cercare una nuova versione all'avvio della barra" },
         {

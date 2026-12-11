@@ -382,6 +382,25 @@ internal static class NativeMethods
     public const int OBJID_WINDOW = 0;
 
     // ---------------------------------------------------------------
+    // Hot keys, for the tab shortcuts
+    // ---------------------------------------------------------------
+
+    /// <summary>Posted to the window that registered a hot key when it is pressed.</summary>
+    public const int WM_HOTKEY = 0x0312;
+
+    /// <summary>
+    /// Takes a key combination for the whole session. Fails when another application already
+    /// holds it, and the combination then stays theirs.
+    /// </summary>
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+    // ---------------------------------------------------------------
     // DPI (display scaling)
     // ---------------------------------------------------------------
     [DllImport("user32.dll")]
