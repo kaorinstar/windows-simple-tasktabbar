@@ -11,12 +11,13 @@ in [README.md](README.md).
 
 `version.ja.md` is the Japanese translation of this file and is updated in the same commit.
 
-## Unreleased
+## v0.13.0
 
 - **Keyboard shortcuts for tabs** in the settings switch to a tab by a key. Choose Ctrl+F1 - F9,
   Ctrl+Alt+F1 - F9 or Alt+1 - 9, and the first nine tabs show their number; the key with that
   number does what a click on the tab does, on the bar of the display you are working on. It is
   off until you choose, because the keys stop working in other applications while the bar runs.
+- The executable is 206,848 bytes, against 198,144 in v0.12.1.
 
 ## v0.12.1
 
