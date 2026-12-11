@@ -432,12 +432,11 @@ internal sealed class SettingsForm : Form
         // spacing is what was given up for it, because it is the only height in this dialog
         // that says nothing.
         FlowLayoutPanel left = Column();
-        left.Controls.Add(BuildLanguageGroup());
+        left.Controls.Add(BuildLanguageAndShortcutsRow());
         left.Controls.Add(BuildHeightGroup());
         left.Controls.Add(BuildColourGroup());
         left.Controls.Add(BuildPriorityGroup());
         left.Controls.Add(BuildPreviewGroup());
-        left.Controls.Add(BuildShortcutsGroup());
         left.Controls.Add(BuildUpdatesGroup());
 
         FlowLayoutPanel right = Column();
@@ -1279,6 +1278,39 @@ internal sealed class SettingsForm : Form
     /// nothing else that would tell them a new version exists. The note says what the check does
     /// on the network, because a bar that had never spoken to anything now does.
     /// </remarks>
+    /// <summary>
+    /// The language box and the tab shortcuts box, side by side.
+    /// </summary>
+    /// <remarks>
+    /// Side by side rather than one above the other, because each holds a single drop-down and
+    /// is far narrower than the column. Stacked, the shortcuts box made the left column a box
+    /// taller, and the dialog no longer fitted a 1080p screen without a scrollbar, which is what
+    /// the two columns are there to prevent (#122). Here it costs width the column already had.
+    /// </remarks>
+    private FlowLayoutPanel BuildLanguageAndShortcutsRow()
+    {
+        GroupBox language = BuildLanguageGroup();
+        GroupBox shortcuts = BuildShortcutsGroup();
+
+        // The two boxes share the gap between them, and the shortcuts box takes the language
+        // box's top margin so the two stand level.
+        language.Margin = new Padding(language.Margin.Left, language.Margin.Top, 0, language.Margin.Bottom);
+        shortcuts.Margin = new Padding(language.Margin.Left, language.Margin.Top,
+            shortcuts.Margin.Right, language.Margin.Bottom);
+
+        var row = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.LeftToRight,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false,
+            Margin = new Padding(0),
+        };
+        row.Controls.Add(language);
+        row.Controls.Add(shortcuts);
+        return row;
+    }
+
     /// <remarks>
     /// A drop-down of fixed key sets rather than a field that captures a key: no combination is
     /// free of other applications, and choosing between a few named ones is a decision a person
