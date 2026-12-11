@@ -105,7 +105,7 @@ same build. Take whichever suits you.
   speaks ten of the twelve languages the bar does; the other two see it in English.
 - **`WindowsSimpleTaskTabBar-<version>.zip`** — portable. The executable, `LICENSE` and both
   READMEs, for anyone who cannot or would rather not run an installer.
-- **`WindowsSimpleTaskTabBar.exe`** — the executable on its own, under 200 KB. Each release entry
+- **`WindowsSimpleTaskTabBar.exe`** — the executable on its own, under 250 KB. Each release entry
   in [version.md](version.md) gives the size of that release.
 
 It targets .NET Framework 4.8, which ships with Windows 10 version 1903 and later and with

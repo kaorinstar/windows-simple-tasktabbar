@@ -862,6 +862,6 @@ would hang outside the square. The script prints none of this, so check the draw
 any of them.
 
 The five sizes are 16, 20, 24, 32 and 48, all stored uncompressed, which every reader of an icon
-understands. They come to about 19 KB inside an executable the READMEs keep under 200 KB, so a
+understands. They come to about 19 KB inside an executable the READMEs keep under 250 KB, so a
 size added here is paid for there. `BarHost.LoadSmallApplicationIcon` reads the 16-pixel entry
 back out of the executable for the tray, so this file is the only copy of the image.

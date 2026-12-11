@@ -100,7 +100,7 @@ Windows は、前面にないアプリが自分を前面へ出すことを制限
   画面の言語は、バーが対応する12言語のうち10言語に対応しています。残る2つは英語表示になります。
 - **`WindowsSimpleTaskTabBar-<バージョン>.zip`** — 持ち運び用です。実行ファイル・`LICENSE`・
   英語と日本語のREADMEが入っています。インストーラーを使えない場合や使いたくない場合にお使いください。
-- **`WindowsSimpleTaskTabBar.exe`** — 実行ファイル単体で、200KB未満です。各版の正確なサイズは
+- **`WindowsSimpleTaskTabBar.exe`** — 実行ファイル単体で、250KB未満です。各版の正確なサイズは
   [version.ja.md](version.ja.md) の該当する節に書いています。
 
 .NET Framework 4.8 を使います。Windows 10 バージョン1903以降と Windows 11 には標準で
