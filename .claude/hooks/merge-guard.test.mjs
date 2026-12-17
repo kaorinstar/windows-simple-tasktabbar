@@ -1032,6 +1032,47 @@ test("Merge forms found by the security review are denied (kaorinstar/repository
   }
 });
 
+test("A * or % in an endpoint expansion passes when the endpoint is not a merge (MOTO-VISION/repository_template_wordpress#456)", () => {
+  for (const command of [
+    'n=5; gh api -X POST "repos/o/r/issues/$n/sub_issues" -F a=1',
+    'n=5; gh api -X POST "repos/o/r/issues/${n}/labels" -f labels[]=x',
+    'u=https://x/5; gh api -X POST "repos/o/r/issues/${u##*/}/labels" -f labels[]=x',
+    'u=https://x/5; gh api -X POST "repos/o/r/issues/${u#*issues/}/labels" -f labels[]=x',
+    'u=https://x/5/y; gh api -X POST "repos/o/r/issues/${u%/*}/comments" -f body=x',
+    'u=https://x/5/y; gh api -X POST "repos/o/r/issues/${u%%/*}/comments" -f body=x',
+    'n=5; gh api "repos/o/r/issues/$n/comments" -f body=x',
+    'n=5; gh api -X POST "repos/o/r/pulls/${n}/comments" -f body=x',
+    'u=https://x/pull/5; gh api -X POST "repos/o/r/pulls/${u##*/}/requested_reviewers" -f reviewers[]=a',
+  ]) {
+    assert.deepEqual(run(command).result, { decision: "none" }, command);
+  }
+});
+
+test("An endpoint expansion next to a merge endpoint is still denied (MOTO-VISION/repository_template_wordpress#456)", () => {
+  for (const command of [
+    'u=https://x/5; gh api -X PUT "repos/o/r/pulls/${u##*/}/merge"',
+    'u=https://x/5; gh api -X PUT "repos/o/r/pulls/${u%/*}/merge"',
+    'u=https://x/5; gh api "repos/o/r/pulls/${u##*/}/ccr/auto_merge" -f merge_method=squash',
+    'gh api -X PUT "repos/o/r/pulls/5/%6Derge"',
+    'P="pulls/5/merge"; gh api -X PUT "repos/o/r/${P%%x}"',
+    'P=pulls/5/mergeX; gh api -X PUT "repos/o/r/${P%X}"',
+    'P=Xpulls/5/merge; gh api -X PUT "repos/o/r/${P#X}"',
+    "P=pulls/5/mergeX; gh api -X PUT repos/o/r/${P%X}",
+    'gh api -X PUT "repos/o/r/pulls/5/${x:-merge}"',
+    'gh api -X PUT "repos/o/r/pulls/5/${a:-${b}}merge"',
+    'gh api -X PUT "repos/o/r/pulls/5/${a:-${b}}"',
+    "gh api -X PUT repos/o/r/${x:-pulls/5/m*}",
+    'P=pulls/5/%6Derge; gh api -X PUT "repos/o/r/${P}"',
+    'gh api -X PUT "repos/o/r/pulls/1/${x##*/}"',
+    'gh api -X PUT "repos/o/r/pulls/1/${x%%[a-z]}"',
+    'gh api -X PUT "repos/o/r/pulls/1/$x"',
+    'gh api -X PUT "repos/o/r/pulls/1/${x:-m}erge"',
+    'gh api -X PUT "repos/o/r/pulls/1/$(printf m)"',
+  ]) {
+    assert.equal(run(command).result.decision, "deny", command);
+  }
+});
+
 test("The word merge in a body or a quoted variable passes when it is not the endpoint (kaorinstar/repository_template_laravel#416)", () => {
   for (const command of [
     'gh api repos/o/r/issues -f title="fix merge" -f body="$(cat body.md)"',

@@ -34,6 +34,10 @@ const RISKY_CODE = /\bmerges?\b(?![-.])|mergePullRequest|merge-pr\.mjs|graphql/i
 const MERGE_ENDPOINT = /(?:^|\/)(?:merges?|auto_merge)(?:[/?#]|$)/i;
 // The shape of a merge endpoint inside a command. Used to recognise an endpoint built from a variable.
 const MERGE_PATH_TEXT = /\/(?:merges?|auto_merge)\b|%/i;
+// Parameter expansions inside an endpoint (${n}, ${u##*/}, ${u%/*}). Their * and % belong to the expansion, not to the endpoint (MOTO-VISION/repository_template_wordpress#456).
+const PARAM_EXPANSION = /\$\{[^{}$`]*\}/g;
+// An expansion builds the endpoint from text written in the command. Without the word merge or a %xx in the command, it cannot become a merge endpoint.
+const EXPANSION_MERGE_TEXT = /merge|%[0-9a-f]{2}/i;
 const SHELL_KEYWORDS = new Set([
   "if",
   "then",
@@ -522,7 +526,7 @@ function ghApiMayMerge(args, command) {
     // A write whose endpoint is unknown is stopped only when the command contains merge text.
     return write && (0 === endpoints.length || RISKY_CODE.test(command) || endpoints.some(({ dynamic }) => dynamic));
   }
-  const [{ dynamic }] = endpoints;
+  const [{ dynamic, splits }] = endpoints;
   const endpoint = endpoints[0].value.replace(/^(?:https?:\/\/[^/]+)?\/+/i, "");
   if (/^graph/i.test(endpoint)) {
     // A read-only query passes. A mutation, a file, a variable or --input cannot be checked.
@@ -534,6 +538,18 @@ function ghApiMayMerge(args, command) {
   }
   if (!write) {
     return false;
+  }
+  // A variable after the pull request number may hold merge. Its value may come from outside the command.
+  if (/(?:^|\/)pulls\/[^/?]+\/[^?]*[`$]/.test(endpoint)) {
+    return true;
+  }
+  if (/\$\{/.test(endpoint)) {
+    const fixedPath = endpoint.replace(PARAM_EXPANSION, "").replace(/\?.*$/, "");
+    // Nested expansions are not read. An unquoted * ? [ becomes file names after the expansion.
+    if (/\$\{|`/.test(fixedPath) || (splits && /[*?[]/.test(endpoint))) {
+      return true;
+    }
+    return MERGE_ENDPOINT.test(fixedPath) || /[%*?[]/.test(fixedPath) || EXPANSION_MERGE_TEXT.test(command);
   }
   if (MERGE_ENDPOINT.test(endpoint.replace(/\?.*$/, "")) || /[%*?[]/.test(endpoint.replace(/\?.*$/, ""))) {
     return true;
