@@ -44,7 +44,6 @@ public class BarPaletteTests
     [Fact]
     public void TheLightPaletteKeepsTheColoursTheBarWasDrawnWith()
     {
-        // The values the bar used before the palette became a setting.
         BarPalette p = BarPalette.For(ColourMode.Light, false);
 
         Assert.Equal(0xF2F3F5, p.Background);

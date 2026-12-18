@@ -69,7 +69,7 @@ public class AppSettingsTests
     [Fact]
     public void DefaultsToFollowingTheWindowsColours()
     {
-        // What the bar did before the colour became a setting, so an update changes nothing.
+        // The default, so an update changes nothing.
         Assert.Equal(ColourMode.FollowWindows, new AppSettings().Colours);
     }
 
@@ -117,8 +117,8 @@ public class AppSettingsTests
     [Fact]
     public void DefaultsToFollowingTheTaskbar()
     {
-        // The taskbar is at the bottom unless it has been moved, which is where the bar sat
-        // before this setting existed, so an update changes nothing for most people.
+        // The taskbar is at the bottom unless it has been moved, so for most people this puts
+        // the bar at the bottom.
         Assert.Equal(BarEdgeMode.FollowTaskbar, new AppSettings().BarEdge);
     }
 
