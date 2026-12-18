@@ -251,6 +251,30 @@ the event hooks and the timer.
   with `#if NETFRAMEWORK`. **Do not break the net48 target.** Running on the .NET Framework 4.8
   that ships with Windows 10 and 11 is a hard distribution requirement.
 
+### Code comments
+
+Write a comment only when it is one of the cases below. A comment that is not on the list is not
+written. The language is set by "Language policy" above.
+
+| Write | Do not write |
+|---|---|
+| XML doc comments (`///`) on public and internal members | What the code does, said again in words |
+| A workaround for Windows, .NET or Win32 behaviour, or a limit of a library or tool, with what breaks if it is removed | Something noticed while working |
+| Something that looks wrong and is deliberate, with the reason | How a change came about; Git keeps the history |
+| A cap on a count or a shortcut in the work, with what to do once it is exceeded | Code that is no longer used; delete it instead of commenting it out |
+| Why a block is inside `#if NETFRAMEWORK` | |
+| Unfinished work: `// TODO: what (#issue)`. A TODO without an issue number is not left in | |
+
+- **Say why, not what.** Good: `// Skip hung windows: attaching to one froze the bar (#150).`
+  Bad: `// Skip hung windows.` (the code said that already, and the reason is missing).
+- **A workaround kept in the code has its reason at that spot**: what is wrong, what happens if it
+  is removed, or until when it stays. A workaround with no comment is not left in.
+- **When the reason does not fit in a line or two, write it under "Things that look redundant but
+  are not" below** and point to it from the code, for example `// See CLAUDE.md, "The two-second
+  safety-net refresh".` A reference to an issue (`#150`) or to `docs/architecture.md` is also fine.
+- **When unsure, ask: without this sentence, would the next reader change the code and be wrong?**
+  If yes, write it. If no, do not.
+
 ## Working while other sessions are open
 
 Several sessions are usually writing on this repository at the same time, so `main` moves while a
