@@ -269,8 +269,7 @@ internal sealed class SettingsForm : Form
         Screen screen = Screen.PrimaryScreen;
         if (screen == null) return;
 
-        // The full height of the boxes: the dialog as it was before it had enough of them to
-        // overflow.
+        // The full height of the boxes, before the cap below is applied.
         _scroller.Size = _boxes.PreferredSize;
 
         int cap = screen.WorkingArea.Height;
@@ -407,8 +406,7 @@ internal sealed class SettingsForm : Form
     private void BuildControls()
     {
         // Two columns rather than one. Every box in a single column came to more than the height
-        // of a screen, which left the dialog scrolling and no way to see all of it at once - a
-        // screenshot of the settings could no longer be taken, and neither could a glance.
+        // of a screen, which left the dialog scrolling and no way to see all of it at once.
         //
         // Which box goes in which column is decided by height rather than by subject: the two
         // columns are here to be of a height, and a column left much longer than the other puts
@@ -420,16 +418,15 @@ internal sealed class SettingsForm : Form
         // the other box about where the bar is.
         //
         // Updates is the box that makes up the difference, because it is about nothing else in
-        // this dialog and can stand in either column. It was on the right until displays was
-        // added there, which made the right column the longer of the two by about the height of
-        // a box; moving updates across took roughly half of that off the taller column and put
-        // the two back within a box's height of each other.
+        // this dialog and can stand in either column. It stands on the left, which keeps the two
+        // columns within a box's height of each other.
+        //
         // The space between the boxes is tighter than it looks in the code: 8 pixels between
         // one box and the next rather than 12, and a box's own bottom padding the same as its
-        // top. Ten boxes at the old spacing came to more than the work area of a 1080p screen
-        // once this application's own bar had taken its strip out of it, and FitToScreen put a
+        // top. Ten boxes at 12 pixels come to more than the work area of a 1080p screen once
+        // this application's own bar has taken its strip out of it, and FitToScreen would put a
         // scrollbar on the dialog, which is the thing the two columns are here to avoid. The
-        // spacing is what was given up for it, because it is the only height in this dialog
+        // spacing is what is given up for it, because it is the only height in this dialog
         // that says nothing.
         FlowLayoutPanel left = Column();
         left.Controls.Add(BuildLanguageAndShortcutsRow());
@@ -466,7 +463,7 @@ internal sealed class SettingsForm : Form
         // The one control in this dialog given a size rather than taking one: FitToScreen
         // measures the boxes and sets it. Scrolling has to happen here rather than on the form,
         // so that the note and the Close button below stay in view, and so that the form keeps
-        // sizing itself to its contents as it always has.
+        // sizing itself to its contents.
         _scroller = new Panel
         {
             AutoScroll = true,

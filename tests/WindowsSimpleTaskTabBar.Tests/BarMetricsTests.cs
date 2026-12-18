@@ -8,7 +8,7 @@ public class BarMetricsTests
     [Fact]
     public void StandardHeightAtNormalDpiKeepsTheOriginalSizes()
     {
-        // These were the constants the bar was drawn with before the height became a setting.
+        // The default height at 100% scaling.
         BarMetrics m = BarMetrics.For(34, 1.0f);
 
         Assert.Equal(34, m.BarHeight);

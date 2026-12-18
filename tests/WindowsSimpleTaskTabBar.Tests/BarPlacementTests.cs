@@ -33,7 +33,7 @@ public class BarPlacementTests
     public void ATaskbarOnASideEdgeLeavesTheBarAtTheBottom(ScreenEdge taskbar)
     {
         // The bar is a horizontal row, so there is no side edge for it to follow the taskbar
-        // onto. The bottom is where it has always been.
+        // onto.
         Assert.Equal(ScreenEdge.Bottom,
             BarPlacement.Resolve(BarEdgeMode.FollowTaskbar, taskbar));
     }

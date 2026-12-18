@@ -53,7 +53,7 @@ public class MainForm : Form
     /// <summary>The application, which owns everything there is one of.</summary>
     private readonly BarHost _host;
 
-    // Every drawing size now comes from BarMetrics, which derives them from the bar height
+    // Every drawing size comes from BarMetrics, which derives them from the bar height
     // so that the compact height shrinks the contents with it.
     private readonly AppSettings _settings;
     private BarMetrics _metrics = BarMetrics.For(
@@ -885,8 +885,7 @@ public class MainForm : Form
         }
         else
         {
-            // Appended, exactly as the bar did before this setting existed, and without reading
-            // a single process.
+            // Appended, without reading a single process.
             foreach (IntPtr h in current)
             {
                 if (known.Add(h)) _order.Add(h);

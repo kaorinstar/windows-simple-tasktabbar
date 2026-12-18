@@ -103,8 +103,7 @@ public class AppPriorityTests
     [Fact]
     public void EveryWindowIsAppendedWhileTheListIsEmpty()
     {
-        // What the bar did before this setting existed, and what it still does for anyone who
-        // leaves the setting alone.
+        // The default: with no list, a new window goes to the end of the row.
         var row = new List<string> { "chrome.exe", "notepad.exe" };
 
         Assert.Equal(2, AppPriority.InsertionIndex(row, "code.exe", new List<string>()));

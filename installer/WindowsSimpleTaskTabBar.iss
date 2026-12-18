@@ -152,11 +152,11 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 ; the user's own work - their language, colours, groups and tab order - and uninstalling to
 ; install a newer version is the ordinary reason to uninstall at all.
 
-; Closing a running bar so that its executable can be replaced or removed. This is what AppMutex
-; used to stand in for, and it runs at the two points where Inno Setup lets a script stop the
-; work: after the user has chosen to install, and after the user has confirmed the uninstall.
+; Closing a running bar so that its executable can be replaced or removed. This does what
+; AppMutex would do, at the two points where Inno Setup lets a script stop the work: after the
+; user has chosen to install, and after the user has confirmed the uninstall.
 ; Nothing here says anything of its own. The one message it can show is Inno Setup's own, so it
-; arrives translated in every language listed above, in the same words the mutex used to show.
+; arrives translated in every language listed above.
 [Code]
 const
   { The mutex Program.cs creates to keep a second bar from starting. While it exists a bar is
