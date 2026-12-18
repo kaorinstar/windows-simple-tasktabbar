@@ -1,4 +1,7 @@
 {
+  "env": {
+    "CLAUDE_CONFIRM_MERGE_BASES": ""
+  },
   "permissions": {
     "allow": [
       "Bash(cat *)",
