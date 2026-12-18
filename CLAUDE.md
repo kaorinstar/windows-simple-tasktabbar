@@ -228,11 +228,25 @@ the event hooks and the timer.
   pull request per command (this repository allows squash merges only), every value written out and nothing chained to it. The script uses REST
   alone, because `gh pr merge` calls GraphQL and cloud sessions refuse it, and it merges nothing
   while a check on the head commit is running or failed or a review thread is unresolved.
-  The PreToolUse hook `.claude/hooks/merge-guard.mjs` asks the user before a merge into `main` or
-  `staging`, which here is every merge, and denies any other form of merge with the reason sent
-  back to the assistant. A deny is used because the reason of an ask is shown to the user alone,
+  **Merge only when the user has asked for that merge in the conversation** (for example "merge
+  it", or "through merge" given before the work starts). The PreToolUse hook
+  `.claude/hooks/merge-guard.mjs` does not ask before a merge here (see "Branches" below), and
+  denies any other form of merge with the reason sent back to the assistant. A deny is used because the reason of an ask is shown to the user alone,
   so the assistant kept writing the same command (https://code.claude.com/docs/en/hooks,
   "PreToolUse decision control"; #159).
+- **Branches.** Compare this list before copying a rule or a setting from another repository, so
+  that a rule written for a different set of branches is not carried over
+  (MOTO-VISION/repository_template_wordpress#460).
+  - Long-lived branches: `main` only.
+  - Working branches: `<type>/<issue number>-<short description>` (above), plus Dependabot's own
+    `dependabot/...`. All are merged into `main` through a pull request.
+  - Branches whose merges the hook confirms: none. `.claude/settings.json` sets
+    `CLAUDE_CONFIRM_MERGE_BASES` to an empty value under `env`, so a merge through
+    `merge-pr.mjs` is not confirmed by the hook; the user's instruction in the conversation is the
+    approval. A value under `env` there overrides the shell's environment variable.
+  - When a long-lived branch such as `develop` or `staging` is added, change this list and
+    `CLAUDE_CONFIRM_MERGE_BASES` in the same pull request. The value is a comma-separated list of
+    branch names, for example `main,staging`.
 - Two target frameworks are supported: `net8.0-windows` and `net48`. Differences are handled
   with `#if NETFRAMEWORK`. **Do not break the net48 target.** Running on the .NET Framework 4.8
   that ships with Windows 10 and 11 is a hard distribution requirement.
