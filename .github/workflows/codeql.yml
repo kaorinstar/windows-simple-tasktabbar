@@ -13,10 +13,8 @@
 # The weekly run is not made redundant by the two above it. GitHub updates the queries, so a run
 # over code that has not changed can still find something the run before it could not.
 #
-# Code scanning needs a public repository, so merge this file after the repository is made public
-# rather than before. The analysis itself runs either way - the first run on this branch read all
-# 26 C# files and produced its SARIF while the repository was still private - but publishing the
-# result to the Security tab is the part that needs the public repository.
+# Publishing the result to the Security tab needs a public repository. The analysis itself runs
+# on a private one too, so this file does no harm there.
 
 name: codeql
 
