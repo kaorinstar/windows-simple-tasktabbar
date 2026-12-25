@@ -179,6 +179,11 @@ and must not appear anywhere else.
 desktop work area. Windows takes one registration per monitor, so each bar reserves a strip of
 its own monitor. Because the area is reserved, maximized windows do not cover the bar.
 
+The reservation is held by Explorer, and is lost when Explorer restarts. Windows then broadcasts
+the registered message `TaskbarCreated`, and each bar answers it by registering again. The old
+registration is removed first, because Windows 10 also sends the message when the scale factor of
+the primary display changes, with the registration still in place.
+
 The reserved area alone does not keep off a window that is not maximized and has been dragged or
 sized over the strip. The **Always on top** setting makes the bar topmost as well. It is on by
 default; turned off, it leaves the bar among ordinary windows as the Windows taskbar is. Since nothing else
