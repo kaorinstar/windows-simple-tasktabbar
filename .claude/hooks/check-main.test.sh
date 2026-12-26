@@ -28,10 +28,13 @@ trap 'rm -rf "$WORKDIR"' EXIT INT TERM
 FAILURES=0
 CASES=0
 
+LOOPS='$LOOPS'
+export LOOPS
+
 # Two clones of one repository: "work" is the branch being written, "other" stands for
 # the session that got to main first.
 build_repository() {
-    rm -rf "$WORKDIR/origin.git" "$WORKDIR/work" "$WORKDIR/other" "$WORKDIR/elsewhere"
+    rm -rf "$WORKDIR/origin.git" "$WORKDIR/work" "$WORKDIR/other" "$WORKDIR/elsewhere" "$WORKDIR/fresh"
     (
         cd "$WORKDIR" || exit 1
         git init -q --bare -b main origin.git
@@ -64,6 +67,11 @@ build_repository() {
         git clone -q origin.git elsewhere
         cd elsewhere || exit 1
         git checkout -qb feat/y HEAD~1
+        # A worktree of the guarded repository that already has main.
+        cd ../work || exit 1
+        git worktree prune
+        git fetch -q origin main
+        git worktree add -q -b feat/fresh ../fresh FETCH_HEAD
     ) >/dev/null 2>&1
 }
 
@@ -116,6 +124,14 @@ expect_exit "a push with a quoted -C"     2 "git -C '$WORKDIR/work' push"
 expect_exit "a push with -C in a variable" 2 "R=$WORKDIR/work; git -C \$R push origin feat/x"
 expect_exit "a push with -c before it"    2 "git -c push.default=current push"
 expect_exit "a push with -C from outside" 2 "git -C $WORKDIR/work push" "$WORKDIR"
+expect_exit "a push with -C in double quotes" 2 "git -C \\\"$WORKDIR/work\\\" push"
+expect_exit "a push after a quoted message" 2 "git commit -m \\\"x\\\" && git push"
+expect_exit "a push on a later line"      2 "R=$WORKDIR/work\\ngit -C \$R push"
+expect_exit "a push split over two lines" 2 "git -C $WORKDIR/work \\\\\\n  push"
+expect_exit "a push in a subshell"        2 "(true; git push)"
+expect_exit "a push with its output sent away" 2 "git push>log"
+expect_exit "a push after an export"      2 "export R=$WORKDIR/work; git -C \$R push"
+expect_exit "a worktree behind after one that is not" 2 "git -C $WORKDIR/fresh push; git -C $WORKDIR/work push"
 expect_exit "a push after one elsewhere"  2 "git -C $WORKDIR/elsewhere push; git -C $WORKDIR/work push"
 
 echo
@@ -132,6 +148,9 @@ expect_exit "a dry run with -C"           0 "git -C $WORKDIR/work push --dry-run
 echo
 echo "A push from another repository is not this check's business:"
 expect_exit "-C to another repository"    0 "git -C $WORKDIR/elsewhere push"
+expect_exit "--git-dir to another one"    0 "git --git-dir=$WORKDIR/elsewhere/.git push"
+expect_exit "a worktree that has main"    0 "git -C $WORKDIR/fresh push"
+expect_exit "a variable naming itself"    0 "git -C \$LOOPS push"
 expect_exit "-C to no repository"         0 "git -C $WORKDIR/missing push"
 expect_exit "-C to an unknown variable"   0 "git -C \$NOT_SET_ANYWHERE push"
 
@@ -139,6 +158,7 @@ echo
 echo "A command that is not a push is allowed, whatever it says:"
 expect_exit "a search for the words"      0 "grep -rn 'git push' docs/"
 expect_exit "a message about pushing"     0 "echo 'remember to git push later'"
+expect_exit "a push in a here-document"   0 "cat > n.md <<'EOF'\\ngit push\\ngit -C . push\\nEOF\\nls"
 expect_exit "an unrelated command"        0 "git status"
 expect_exit "an unrelated one with -C"    0 "git -C $WORKDIR/work log push"
 expect_exit "a command named like one"    0 "git pushall"
