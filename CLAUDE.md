@@ -423,153 +423,27 @@ application does today and disappears when the issue is closed.
 
 ## Continuous integration
 
-Two workflows build on Windows, so that a verification run never needs write access to the
-repository.
+`.claude/rules/ci.md` holds the detail. It loads when a file under `.github/` or `installer/` is
+read or edited. What has to hold in every session:
 
-- `.github/workflows/build.yml` builds and tests for every push to `main` and for every
-  pull request that is ready for review and changes something other than Markdown. A draft pull
-  request runs nothing. One that changes only `.md` files runs a short `changes` job that lists
-  the files, and the build job is then skipped by its `if`. That is deliberate: the ruleset on
-  `main` requires the `build` and `analyse` checks, a workflow skipped by `paths-ignore` reports
-  no check at all, and a job skipped by `if` reports success (#165). Do not move the Markdown skip
-  back onto the trigger. It packages nothing and runs with `contents: read`.
-- `.github/workflows/release.yml` builds, tests and packages. Pushing a tag such as `v0.1.0`
-  publishes a release with three files attached: the installer, the portable ZIP and the net48
-  executable. Starting it by hand produces the same three as a build artifact and creates no
-  release, which is the only way to try a change to the packaging before a tag exists, since
-  `build.yml` packages nothing. Only this workflow gets `contents: write`.
-
-  The installer is Inno Setup reading `installer/WindowsSimpleTaskTabBar.iss`, installed onto the
-  runner with Chocolatey because the image does not carry it. The script takes its version on the
-  command line and refuses to compile without one, so the tag stays the single place a version is
-  written. It installs for the current user, under `%LOCALAPPDATA%\Programs`, and asks for no
-  administrator rights; its **Automatically start WindowsSimpleTaskTabBar** checkbox is a shortcut
-  in `shell:startup` and nothing else, which is why uninstalling takes it away again.
-
-  The wizard is offered in ten of the twelve languages the bar has, from the files Inno Setup
-  installs, and every word it says is Inno Setup's own. Keep it that way: a sentence written into
-  the script would have to be translated ten times by whoever adds the eleventh language.
-
-  **A language file the installed Inno Setup does not have fails the compile**, which is what
-  happened when the two Chinese languages were named: both `.isl` files are in Inno Setup's
-  source tree, but the release Chocolatey installs does not carry them yet. Naming a language
-  therefore needs a manual `release.yml` run on the branch to prove it, and a tag pushed without
-  one leaves a tag with no release under it. Shipping a copy of an `.isl` beside the script is
-  the way to add a language the compiler lacks, and nobody has needed it enough to do it.
-
-A third file, `.github/workflows/report-build-status.yml`, is called by both once their build job
-finishes, and only for pushes. On a failure it opens an issue labelled `ci-failure`, or comments on
-the one already open rather than opening a second; on the next success it comments on that issue
-too. It never closes it: a green build shows the symptom is gone, not that the cause was
-understood. Pull requests are excluded on purpose, since a failing pull request already shows the
-failure on itself. `issues: write` is granted to the calling job alone, so the build keeps its
-read-only token. Nothing is built there, so it runs on Linux.
-
-Both files carry the same build and test steps. Change them together, and change the `pull_request`
-trigger, the draft condition and the `changes` job of `build.yml` and `codeql.yml` together too. The one deliberate
-difference is the version: a release build takes it from the tag, while a verification build keeps
-the value in `Directory.Build.props`.
-
-Both check the dependencies for known vulnerabilities before building, with
-`dotnet list package --vulnerable --include-transitive`. That command exits 0 whether or not it
-finds anything, so the step reads its output and fails explicitly. Do not replace it with a NuGet
-package: the check comes with the SDK. It covers other people's code only, so the code written here
-is analysed separately.
-
-A fourth file, `.github/workflows/codeql.yml`, is that analysis. CodeQL reads this project's own C#
-on every push to `main`, on every pull request under the same two exceptions as `build.yml`
-(a draft, and Markdown only), and weekly, because GitHub updates its queries and a
-run over unchanged code can find what the run before it could not. It analyses without a build, so
-it neither needs Windows nor puts a third copy of the build steps in this repository, and
-`security-events: write` is granted to its job alone. Code scanning is free on public repositories
-alone, which is why the file arrived when the repository was published (#26).
-
-Every action is pinned to a full commit SHA, with its version in a comment beside it. A tag is a
-pointer its owner can move, and `softprops/action-gh-release` is a third-party action that runs
-with write access. `.github/dependabot.yml` watches NuGet and the actions weekly, so pinning does
-not mean going stale, and its pull requests run `build.yml` like any other, since they are not drafts. Dependabot names its
-own branches (`dependabot/...`), which is outside the naming convention above and cannot be
-changed.
-
-The net48 build is the only one distributed, and all three packages carry it: .NET Framework 4.8
-ships with every supported version of Windows, and the build is AnyCPU, so it covers ARM as well.
-The net8 target is still built and tested on every run, as a second compiler over the same
-source.
+- `build.yml` builds and tests, and packages nothing. `release.yml` builds, tests and packages, and
+  publishes when a `v*` tag is pushed.
+- Both files carry the same build and test steps. **Change them together.**
+- The `build` and `analyse` checks are required on `main`. Do not move the Markdown skip back onto
+  the trigger of a workflow: a skipped workflow reports no check, and the pull request cannot merge
+  (#165).
+- Every action is pinned to a full commit SHA, with its version in a comment beside it.
 
 ## Releasing
 
-Tags are `vMAJOR.MINOR.PATCH`, as semantic versioning describes, for example `v0.1.0`. Below
-`1.0.0` the minor number covers additions and changes, and the patch number covers fixes alone. No
-leading zeros: the tag, minus its leading `v`, is passed to the build as `-p:Version`, and every
-part of `AssemblyVersion` must be a plain integer, which `01` is not. A published executable
-therefore reports the version of its release in its file properties. Every other build keeps the
-`<Version>` in `Directory.Build.props`.
+The `releasing` skill holds the steps. **Use it whenever a release is asked for.** What has to hold in
+every session:
 
-Date-based tags (`vYYYY.M.D`) were used while #20 and #22 were written, and dropped before the
-first release. GitHub already prints the date of every release, so a date in the number added
-little, and it could say neither how large a change was nor that the application is still before
-`1.0.0`. **Do not reintroduce them.** Windows compares versions numerically, so a release published
-as `2026.9.6` could never be followed by `1.0.0`.
-
-`version.md` is the changelog, newest version at the top, one section per version.
-`version.ja.md` is its Japanese translation and is updated in the same commit, as the language
-policy requires. `.github/workflows/release.yml` reads the section whose heading matches the tag
-and uses it as the release notes, so the entry has to be committed **before** the tag is pushed. A
-malformed tag, a missing section or an empty one fails the workflow before anything is built.
-
-**Every change that a user would notice adds its entry to `## Unreleased` in the same pull request
-that makes the change**, in both files. Both files also name `## Unreleased` in the paragraph
-that explains them, so rename the heading itself rather than the first match in the file: doing
-the latter left v0.5.0 with its notes swallowed by that paragraph and no heading for the tag to
-match. Preparing a release is then renaming that heading to the
-version number rather than reconstructing the list from the commit log afterwards. No tag matches
-`Unreleased`, so forgetting to rename it fails the workflow instead of publishing an empty
-release.
-
-**The same pull request sets the `<Version>` in `Directory.Build.props` to the number being
-released.** Nothing fails when this one is missed, which is the difficulty with it: the release
-itself takes its number from the tag and is correct either way, and only local builds, branch
-builds and manual runs of `release.yml` carry the stale value into the file properties of the
-executable. That is how it sat at `0.1.0` until after v0.3.0 had been published (#64). Rename the
-heading and set the version together.
-
-Each entry in `version.md` quotes the size of that release's executable. Take it from the "Show
-the size of the net48 build" step of `build.yml`, which prints it on every run, rather than
-copying the entry above it: the figure sat at 23 KB while the application grew to more than twice
-that, and it reached a published release that way. The READMEs say only "under 250 KB" and point
-at `version.md`, so there is one number to keep right rather than five. Raise that bound when a
-release passes it, as v0.5.0 and v0.7.0 did, rather than quoting the size itself in two more
-files.
-
-That step is the one thing `build.yml` does that `release.yml` does not. It is there because the
-number is needed while a release is being prepared, which happens in a pull request, and pull
-requests run `build.yml`.
-
-### An assistant cannot push the tag
-
-The credentials a Claude Code session is given push branches, not tags: `git push origin v0.3.0`
-comes back `HTTP 403` from GitHub, and there is no tag or release call among the GitHub tools
-either. **Do not hand anyone `git tag` and `git push` commands to run on their own machine.** They
-are working from a browser, and asking them to find a clone and a terminal is asking them to do
-the awkward part of the job by hand.
-
-Everything up to the tag is an assistant's to do: the changelog heading renamed to the version,
-the `<Version>` in `Directory.Build.props` set to that same number, the size read from the build,
-the pull request, and its merge. Then hand over exactly this:
-
-1. Open https://github.com/kaorinstar/windows-simple-tasktabbar/releases/new
-2. **Choose a tag** → type the version, for example `v0.3.0` → pick
-   **Create new tag: v0.3.0 on publish**
-3. Check **Target** is `main`
-4. Leave the title and the description empty. `release.yml` fills them from `version.md`
-5. **Publish release**
-
-Publishing creates the tag, the tag runs `release.yml`, and the workflow attaches the net48
-executable and replaces the description with the matching section of `version.md`. Watch it at
-https://github.com/kaorinstar/windows-simple-tasktabbar/actions/workflows/release.yml and check
-the result at https://github.com/kaorinstar/windows-simple-tasktabbar/releases: the executable
-attached, the notes from `version.md`, and the size in those notes matching the size of the file
-beside them.
+- **Every change that a user would notice adds its entry to `## Unreleased` in the same pull request
+  that makes the change**, in both `version.md` and `version.ja.md`.
+- Tags are `vMAJOR.MINOR.PATCH`. **Do not reintroduce date-based tags.**
+- An assistant cannot push a tag. **Do not hand anyone `git tag` and `git push` commands to run on
+  their own machine.** The skill has the steps to hand over instead.
 
 ## History
 
