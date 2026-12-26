@@ -11,6 +11,11 @@ in [README.md](README.md).
 
 `version.ja.md` is the Japanese translation of this file and is updated in the same commit.
 
+## Unreleased
+
+- Maximized windows stop above the bar again after Windows Explorer restarts. Before, they
+  covered the bar's strip until the bar was exited and started again.
+
 ## v0.13.0
 
 - **Keyboard shortcuts for tabs** in the settings switch to a tab by a key. Choose Ctrl+F1 - F9,

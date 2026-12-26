@@ -59,6 +59,13 @@ public class MainForm : Form
     private BarMetrics _metrics = BarMetrics.For(
         AppSettings.HeightInPixels(BarHeightMode.Standard), 1.0f);
 
+    /// <summary>
+    /// The message Windows broadcasts when the taskbar has been created again, which is what
+    /// happens when Explorer restarts.
+    /// </summary>
+    private static readonly uint TaskbarCreatedMessage =
+        NativeMethods.RegisterWindowMessage("TaskbarCreated");
+
     private uint _callbackMessage;
     private bool _appBarRegistered;
 
@@ -795,6 +802,13 @@ public class MainForm : Form
                     UpdateAppBarPosition();
                     break;
             }
+        }
+        else if (TaskbarCreatedMessage != 0 && m.Msg == (int)TaskbarCreatedMessage)
+        {
+            // A restarted Explorer has forgotten every AppBar, and moving a forgotten one
+            // reserves nothing: maximized windows then cover the bar (#178). A bar that holds
+            // no registration is being created or closed, and must not gain one here.
+            if (_appBarRegistered) RegisterAppBar();
         }
         else if (m.Msg == 0x020A /* WM_MOUSEWHEEL */)
         {
