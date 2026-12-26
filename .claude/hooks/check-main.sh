@@ -30,14 +30,17 @@ extract_command() {
         END {
             if (!match(json, /"command"[[:space:]]*:[[:space:]]*"/)) exit
             json = substr(json, RSTART + RLENGTH)
-            while (match(json, /["\\]/)) {
-                printf "%s", substr(json, 1, RSTART - 1)
-                c = substr(json, RSTART, 1)
-                if (c == "\"") exit
-                c = substr(json, RSTART + 1, 1)
-                printf "%s", (c == "n" ? "\n" : c == "t" ? "\t" : c)
-                json = substr(json, RSTART + 2)
-            }
+            # Whole-string replacements, because taking the text apart at each escape is
+            # too slow in gawk and the awk of macOS once the command is long.
+            gsub(/\\\\/, "\001", json)
+            gsub(/\\"/, "\002", json)
+            sub(/".*/, "", json)
+            gsub(/\\n/, "\n", json)
+            gsub(/\\t/, "\t", json)
+            gsub(/\\r/, "\r", json)
+            gsub(/\002/, "\"", json)
+            gsub(/\001/, "\\", json)
+            printf "%s", json
         }'
 }
 
@@ -99,21 +102,10 @@ push_directories() {
             }
             if (word ~ /^push([^A-Za-z0-9_-]|$)/ && dir != "") print dir
         }
-        # The body of a here-document is text being written somewhere, not commands.
-        heredoc != "" {
-            line = $0
-            sub(/^\t+/, "", line)
-            if (line == heredoc) heredoc = ""
-            next
-        }
         {
             line = held $0
             held = ""
-            if (line ~ /\\$/) { held = substr(line, 1, length(line) - 1) " "; next }
-            if (match(line, /(^|[^<])<<-?[[:space:]]*["\047]?[A-Za-z_][A-Za-z0-9_]*/)) {
-                heredoc = substr(line, RSTART, RLENGTH)
-                sub(/^.*<<-?[[:space:]]*["\047]?/, "", heredoc)
-            }
+            if (match(line, /\\+$/) && RLENGTH % 2) { held = substr(line, 1, length(line) - 1) " "; next }
             count = split(line, commands, /[;|&()]/)
             for (i = 1; i <= count; i++) { rest = commands[i]; look() }
         }'
