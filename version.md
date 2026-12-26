@@ -11,10 +11,11 @@ in [README.md](README.md).
 
 `version.ja.md` is the Japanese translation of this file and is updated in the same commit.
 
-## Unreleased
+## v0.13.1
 
 - Maximized windows stop above the bar again after Windows Explorer restarts. Before, they
   covered the bar's strip until the bar was exited and started again.
+- The executable is 206,848 bytes, the same as v0.13.0.
 
 ## v0.13.0
 
