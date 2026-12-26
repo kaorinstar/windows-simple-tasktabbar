@@ -22,6 +22,143 @@ EVENT="${1:-}"
 BASE_BRANCH="${CLAUDE_MAIN_BRANCH:-main}"
 INTERVAL="${CLAUDE_MAIN_CHECK_INTERVAL:-900}"
 
+# The hook is handed its input as JSON on standard input. jq is not on every machine this
+# runs on, so awk reads the one field that is needed.
+extract_command() {
+    printf '%s\n' "$1" | awk '
+        { json = json $0 " " }
+        END {
+            if (!match(json, /"command"[[:space:]]*:[[:space:]]*"/)) exit
+            json = substr(json, RSTART + RLENGTH)
+            # Whole-string replacements, because taking the text apart at each escape is
+            # too slow in gawk and the awk of macOS once the command is long.
+            gsub(/\\\\/, "\001", json)
+            gsub(/\\"/, "\002", json)
+            sub(/".*/, "", json)
+            gsub(/\\n/, "\n", json)
+            gsub(/\\t/, "\t", json)
+            gsub(/\\r/, "\r", json)
+            gsub(/\002/, "\"", json)
+            gsub(/\001/, "\\", json)
+            printf "%s", json
+        }'
+}
+
+# Only a command that runs git push counts. A command that merely mentions the words -
+# a search for them, a message about them - is not a push, and refusing it stops work
+# that was never the risk. Each command in a chain is looked at on its own.
+#
+# Prints one line for each push: the directory given with -C, or "." without one. A
+# variable is filled in from an assignment earlier in the same command, then from the
+# environment. A directory that still cannot be told is left out, because refusing a
+# push that may belong to another repository is the worse mistake.
+push_directories() {
+    printf '%s\n' "$1" | awk '
+        function next_word(    c, quote, word) {
+            sub(/^[[:space:]]+/, "", rest)
+            word = ""; quote = ""
+            while (rest != "") {
+                c = substr(rest, 1, 1)
+                if (quote == "" && c ~ /[[:space:]]/) break
+                rest = substr(rest, 2)
+                if (quote == "" && (c == "\"" || c == "\047")) quote = c
+                else if (c == quote) quote = ""
+                else word = word c
+            }
+            return word
+        }
+        function expand(word,    name, done) {
+            if (word ~ /^~(\/|$)/) word = ENVIRON["HOME"] substr(word, 2)
+            done = ""
+            while (match(word, /\$[A-Za-z_][A-Za-z0-9_]*|\$[{][A-Za-z_][A-Za-z0-9_]*[}]/)) {
+                name = substr(word, RSTART + 1, RLENGTH - 1)
+                gsub(/[{}]/, "", name)
+                if (!(name in vars) && !(name in ENVIRON)) return ""
+                done = done substr(word, 1, RSTART - 1) (name in vars ? vars[name] : ENVIRON[name])
+                word = substr(word, RSTART + RLENGTH)
+            }
+            word = done word
+            return word ~ /[$`]/ ? "" : word
+        }
+        function look(    word, dir, part) {
+            word = next_word()
+            while (word == "export" || word ~ /^[A-Za-z_][A-Za-z0-9_]*=/) {
+                if (word != "export")
+                    vars[substr(word, 1, index(word, "=") - 1)] = expand(substr(word, index(word, "=") + 1))
+                word = next_word()
+            }
+            if (word != "git") return
+            dir = "."
+            word = next_word()
+            while (word ~ /^-/) {
+                if (word ~ /^--(git-dir|work-tree)/) return
+                if (word == "-C") {
+                    part = expand(next_word())
+                    if (part == "") dir = ""
+                    else if (part ~ /^\/|^[A-Za-z]:/) dir = part
+                    else if (dir != "") dir = dir "/" part
+                } else if (word == "-c") next_word()
+                word = next_word()
+            }
+            if (word ~ /^push([^A-Za-z0-9_-]|$)/ && dir != "") print dir
+        }
+        {
+            line = held $0
+            held = ""
+            if (match(line, /\\+$/) && RLENGTH % 2) { held = substr(line, 1, length(line) - 1) " "; next }
+            count = split(line, commands, /[;|&()]/)
+            for (i = 1; i <= count; i++) { rest = commands[i]; look() }
+        }'
+}
+
+# The repository a directory belongs to. Every worktree of one repository gives the same
+# answer.
+repository_of() {
+    (cd "$1" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null || echo /dev/null)" 2>/dev/null && pwd -P)
+}
+
+is_behind() {
+    (
+        cd "$1" 2>/dev/null || exit 1
+        case "$(git rev-parse --abbrev-ref HEAD 2>/dev/null)" in '' | HEAD | "$BASE_BRANCH") exit 1 ;; esac
+        git fetch --quiet origin "$BASE_BRANCH" 2>/dev/null || exit 1
+        [ "$(git rev-list --count HEAD..FETCH_HEAD 2>/dev/null || echo 0)" != "0" ]
+    )
+}
+
+# A push is the point after which another session sees the branch, so it is checked every
+# time rather than on the interval.
+PUSHING=no
+if [ "$EVENT" = "PreToolUse" ]; then
+    INPUT=$(cat)
+    COMMAND=""
+    case "$INPUT" in *push*) COMMAND=$(extract_command "$INPUT") ;; esac
+    # Deleting a branch, pushing a tag and a dry run all carry none of this branch's
+    # work to the remote, so none of them is the push this check is for.
+    case "$COMMAND" in
+        *--delete* | *--tags* | *--dry-run* | *" -d "* | *" :"*) COMMAND="" ;;
+    esac
+    OWN=$(repository_of "$(dirname "$0")")
+    # One command can push several worktrees, so the first one that is behind is reported.
+    PUSHED_FROM=$(
+        push_directories "$COMMAND" | while IFS= read -r DIR; do
+            # A push without -C is checked wherever it runs. One with -C is checked only
+            # when it names a worktree of this repository.
+            if [ "$DIR" != "." ]; then
+                [ -n "$OWN" ] && [ "$(repository_of "$DIR")" = "$OWN" ] || continue
+            fi
+            if is_behind "$DIR"; then
+                printf '%s' "$DIR"
+                break
+            fi
+        done
+    )
+    if [ -n "$PUSHED_FROM" ]; then
+        PUSHING=yes
+        cd "$PUSHED_FROM" || exit 0
+    fi
+fi
+
 # Anything unexpected leaves the session alone rather than interrupting it.
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0
 GIT_DIR=$(git rev-parse --git-dir 2>/dev/null) || exit 0
@@ -30,46 +167,6 @@ STATE="$GIT_DIR/claude-main-check"
 BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null) || exit 0
 [ "$BRANCH" = "$BASE_BRANCH" ] && exit 0
 [ "$BRANCH" = "HEAD" ] && exit 0
-
-# The hook is handed its input as JSON on standard input. jq is not on every machine
-# this runs on, so fall back to reading the one field that is needed.
-extract_command() {
-    if command -v jq >/dev/null 2>&1; then
-        OUT=$(printf '%s' "$1" | jq -r '.tool_input.command // empty' 2>/dev/null)
-        if [ -n "$OUT" ]; then
-            printf '%s' "$OUT"
-            return
-        fi
-    fi
-    printf '%s' "$1" | sed -n 's/.*"command"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p'
-}
-
-# Only a command that runs git push counts. A command that merely mentions the words -
-# a search for them, a message about them - is not a push, and refusing it stops work
-# that was never the risk. Each command in a chain is looked at on its own.
-is_push() {
-    printf '%s' "$1" \
-        | awk '{ gsub(/[;|&]/, "\n"); print }' \
-        | grep -Eq '^[[:space:]]*git[[:space:]]+push([^a-zA-Z0-9_-]|$)'
-}
-
-# A push is the point after which another session sees the branch, so it is checked every
-# time rather than on the interval.
-PUSHING=no
-if [ "$EVENT" = "PreToolUse" ]; then
-    INPUT=$(cat)
-    COMMAND=$(extract_command "$INPUT")
-    if is_push "$COMMAND"; then
-        PUSHING=yes
-    fi
-    # Deleting a branch, pushing a tag and a dry run all carry none of this branch's
-    # work to the remote, so none of them is the push this check is for.
-    if [ "$PUSHING" = "yes" ]; then
-        case "$COMMAND" in
-            *--delete* | *--tags* | *--dry-run* | *" -d "* | *" :"*) PUSHING=no ;;
-        esac
-    fi
-fi
 
 NOW=$(date +%s 2>/dev/null) || exit 0
 if [ "$EVENT" = "PreToolUse" ] && [ "$PUSHING" = "no" ] && [ -f "$STATE" ]; then
