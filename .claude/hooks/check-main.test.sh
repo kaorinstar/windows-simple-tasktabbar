@@ -31,7 +31,7 @@ CASES=0
 # Two clones of one repository: "work" is the branch being written, "other" stands for
 # the session that got to main first.
 build_repository() {
-    rm -rf "$WORKDIR/origin.git" "$WORKDIR/work" "$WORKDIR/other"
+    rm -rf "$WORKDIR/origin.git" "$WORKDIR/work" "$WORKDIR/other" "$WORKDIR/elsewhere"
     (
         cd "$WORKDIR" || exit 1
         git init -q --bare -b main origin.git
@@ -59,17 +59,23 @@ build_repository() {
         printf 'theirs\n' >>src/shared.txt
         git commit -qam "work that reached main first"
         git push -q origin main
+        # A second repository, also behind its own main, that this check does not guard.
+        cd .. || exit 1
+        git clone -q origin.git elsewhere
+        cd elsewhere || exit 1
+        git checkout -qb feat/y HEAD~1
     ) >/dev/null 2>&1
 }
 
-# $1 what the case is, $2 expected exit code, $3 the command the session is running
+# $1 what the case is, $2 expected exit code, $3 the command the session is running,
+# $4 the directory it runs in (default: the branch being written)
 expect_exit() {
     CASES=$((CASES + 1))
     rm -f "$WORKDIR/work/.git/claude-main-check"
     actual=$(
-        cd "$WORKDIR/work" || exit 1
+        cd "${4:-$WORKDIR/work}" || exit 1
         printf '{"tool_name":"Bash","tool_input":{"command":"%s"}}' "$3" \
-            | sh .claude/hooks/check-main.sh PreToolUse >/dev/null 2>&1
+            | sh "$WORKDIR/work/.claude/hooks/check-main.sh" PreToolUse >/dev/null 2>&1
         echo $?
     )
     if [ "$actual" = "$2" ]; then
@@ -104,6 +110,13 @@ expect_exit "an ordinary push"            2 "git push -u origin feat/x"
 expect_exit "a push with no arguments"    2 "git push"
 expect_exit "a push after another command" 2 "git status \&\& git push"
 expect_exit "a push to an explicit ref"   2 "git push origin HEAD:refs/heads/feat/x"
+expect_exit "a push with -C"              2 "git -C $WORKDIR/work push -u origin feat/x"
+expect_exit "a push with -C ."            2 "git -C . push"
+expect_exit "a push with a quoted -C"     2 "git -C '$WORKDIR/work' push"
+expect_exit "a push with -C in a variable" 2 "R=$WORKDIR/work; git -C \$R push origin feat/x"
+expect_exit "a push with -c before it"    2 "git -c push.default=current push"
+expect_exit "a push with -C from outside" 2 "git -C $WORKDIR/work push" "$WORKDIR"
+expect_exit "a push after one elsewhere"  2 "git -C $WORKDIR/elsewhere push; git -C $WORKDIR/work push"
 
 echo
 echo "A push that carries none of it is allowed:"
@@ -112,12 +125,22 @@ expect_exit "deleting with -d"            0 "git push origin -d claude/old"
 expect_exit "deleting with a refspec"     0 "git push origin :claude/old"
 expect_exit "pushing tags"                0 "git push origin --tags"
 expect_exit "a dry run"                   0 "git push --dry-run origin feat/x"
+expect_exit "deleting a branch with -C"   0 "git -C $WORKDIR/work push origin --delete claude/old"
+expect_exit "pushing tags with -C"        0 "git -C $WORKDIR/work push origin --tags"
+expect_exit "a dry run with -C"           0 "git -C $WORKDIR/work push --dry-run origin feat/x"
+
+echo
+echo "A push from another repository is not this check's business:"
+expect_exit "-C to another repository"    0 "git -C $WORKDIR/elsewhere push"
+expect_exit "-C to no repository"         0 "git -C $WORKDIR/missing push"
+expect_exit "-C to an unknown variable"   0 "git -C \$NOT_SET_ANYWHERE push"
 
 echo
 echo "A command that is not a push is allowed, whatever it says:"
 expect_exit "a search for the words"      0 "grep -rn 'git push' docs/"
 expect_exit "a message about pushing"     0 "echo 'remember to git push later'"
 expect_exit "an unrelated command"        0 "git status"
+expect_exit "an unrelated one with -C"    0 "git -C $WORKDIR/work log push"
 expect_exit "a command named like one"    0 "git pushall"
 
 echo
