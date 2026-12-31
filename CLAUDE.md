@@ -33,6 +33,14 @@ decision.
   and Japanese are the two anyone here reads, so every other table is checked against those
   sources; a correction from someone who reads the language settles it over any of this.
 
+## Nothing private in a public place
+
+This repository is public, so its issues, pull requests, comments, commit messages, code and
+documentation never contain the name, link, number or contents of a private repository, or the name
+of a customer. When something is adapted from a private repository, write "from another repository"
+and explain what matters here. An edit does not remove the old text: a body or comment keeps its
+edit history, and a pull request keeps its commits. Check the text before it is sent.
+
 ## Build and test
 
 ```
