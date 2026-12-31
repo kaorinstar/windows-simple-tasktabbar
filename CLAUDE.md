@@ -158,6 +158,20 @@ once whether to do it in this session. A report lists what is left of the goal s
 was only filed. When nothing is left of the goal, stop, and do not suggest further work. A request
 to investigate ends with the findings; filing and fixing wait until they are asked for.
 
+### A change in how the application behaves for its users
+
+A change to what the user sees or does (the steps, the text, defaults, shortcuts, saved settings, what
+is accepted, what happens on its own) is **explained and approved before the work starts**, even when
+it comes from a bug fix or a security fix.
+
+- Look first for a fix that leaves the behaviour alone. If there is none, stop before writing it and
+  explain what happens now, what would happen instead, who is affected and when, the risk of leaving
+  it, and the alternatives.
+- The choices always include "leave the behaviour as it is". An urgent risk is reported first, never
+  changed silently.
+- When it is unclear whether the present behaviour is intended, treat it as intended.
+- An approved issue that already states the change needs no second approval.
+
 ### Listing the failure cases before writing behaviour
 
 Before writing code that changes how the application behaves, list the cases in which it could go
