@@ -128,7 +128,9 @@ explanation to be seen as right — a typo, a comment, a dead link, a stale numb
 changes no behaviour and no string a user sees. **When in doubt it is not one.** A change to a
 string in `UiStrings.cs` is never one, because it has to be made in every table.
 
-Stopping at step 4 is the only stop before the work. Filing the issue is not a question to ask:
+Stopping at step 4 is the only stop before the work, except when a change in behaviour that has not
+been approved turns up (see "A change in how the application behaves for its users").
+Filing the issue is not a question to ask:
 what the user is asked to judge is the issue as written, which is quicker to check than a draft
 in the conversation and is already where the work will be tracked.
 
@@ -148,7 +150,8 @@ user adds to it. A defect found along the way, including one from a review, is h
 whether or not it was there before:
 
 1. One caused by the current change is fixed.
-2. One that has to be fixed before the goal can be finished is fixed, and the reason is stated.
+2. One that has to be fixed before the goal can be finished is fixed, and the reason is stated. So is
+   the same defect the goal fixes when it is in another field of the same window.
 3. Anything else is filed as an issue and left there: no further investigation, no fix, and the pull
    request is not widened for it. File only what happens in ordinary use. **A vulnerability is never
    written in a public issue; tell the user directly.** A matter of taste is not filed.
@@ -203,8 +206,7 @@ the appetite and leaves no way to see how much of it is done.
 - **Work found later** becomes another sub-issue only when the parent's goal cannot be finished
   without it. Anything else is filed as a separate issue and not started.
 
-These are the tracking issues "Not yet implemented" points to. The shape follows
-MOTO-VISION/repository_template_wordpress#137 and its sub-issues #138-#149. Sources: GitHub's
+These are the tracking issues "Not yet implemented" points to. Sources for the shape: GitHub's
 sub-issues, "to break down larger pieces of work into tasks"
 (https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/adding-sub-issues),
 and Shape Up's scopes, which "can be finished independently of each other"
@@ -259,8 +261,7 @@ the event hooks and the timer.
   so the assistant kept writing the same command (https://code.claude.com/docs/en/hooks,
   "PreToolUse decision control"; #159).
 - **Branches.** Compare this list before copying a rule or a setting from another repository, so
-  that a rule written for a different set of branches is not carried over
-  (MOTO-VISION/repository_template_wordpress#460).
+  that a rule written for a different set of branches is not carried over.
   - Long-lived branches: `main` only.
   - Working branches: `<type>/<issue number>-<short description>` (above), plus Dependabot's own
     `dependabot/...`. All are merged into `main` through a pull request.

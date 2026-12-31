@@ -62,7 +62,8 @@ the awkward part of the job by hand.
 
 Everything up to the tag is an assistant's to do: the changelog heading renamed to the version,
 the `<Version>` in `Directory.Build.props` set to that same number, the size read from the build,
-the pull request, and its merge. Then hand over exactly this:
+the pull request, and its merge once the user has asked for it (`CLAUDE.md`, "Merge a pull
+request"). Then hand over exactly this:
 
 1. Open https://github.com/kaorinstar/windows-simple-tasktabbar/releases/new
 2. **Choose a tag** → type the version, for example `v0.3.0` → pick

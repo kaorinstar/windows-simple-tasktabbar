@@ -34,7 +34,7 @@ const RISKY_CODE = /\bmerges?\b(?![-.])|mergePullRequest|merge-pr\.mjs|graphql/i
 const MERGE_ENDPOINT = /(?:^|\/)(?:merges?|auto_merge)(?:[/?#]|$)/i;
 // The shape of a merge endpoint inside a command. Used to recognise an endpoint built from a variable.
 const MERGE_PATH_TEXT = /\/(?:merges?|auto_merge)\b|%/i;
-// Parameter expansions inside an endpoint (${n}, ${u##*/}, ${u%/*}). Their * and % belong to the expansion, not to the endpoint (MOTO-VISION/repository_template_wordpress#456).
+// Parameter expansions inside an endpoint (${n}, ${u##*/}, ${u%/*}). Their * and % belong to the expansion, not to the endpoint.
 const PARAM_EXPANSION = /\$\{[^{}$`]*\}/g;
 // An expansion builds the endpoint from text written in the command. Without the word merge or a %xx in the command, it cannot become a merge endpoint.
 const EXPANSION_MERGE_TEXT = /merge|%[0-9a-f]{2}/i;
