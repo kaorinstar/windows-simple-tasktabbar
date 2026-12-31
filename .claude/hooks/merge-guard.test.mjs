@@ -43,10 +43,10 @@ const PASSES = [
   "for c in a.py b.py; do python3 tools/$c; done",
   "node --test tools/*.test.mjs",
   "node tools/*.mjs -s",
-  'for p in "880 897d198" "896 1fbfbf8"; do set -- $p; echo "#$1"; gh api "repos/kaorinstar/zenko-sai/commits/$2/check-runs" --jq \'.check_runs[] | .name\'; gh api "repos/kaorinstar/zenko-sai/pulls/$1" --jq .mergeable_state; done',
-  'R=/home/user/zenko-sai; cd_unused=1; for c in "python3 $R/tools/check_data.py" "node $R/tools/check_css.mjs" "node $R/tools/check_ui.mjs"; do $c >/tmp/claude-0/x/out.txt 2>&1 || echo "NG $c"; done',
+  'for p in "880 897d198" "896 1fbfbf8"; do set -- $p; echo "#$1"; gh api "repos/example/app/commits/$2/check-runs" --jq \'.check_runs[] | .name\'; gh api "repos/example/app/pulls/$1" --jq .mergeable_state; done',
+  'R=/home/user/app; cd_unused=1; for c in "python3 $R/tools/check_data.py" "node $R/tools/check_css.mjs" "node $R/tools/check_ui.mjs"; do $c >/tmp/claude-0/x/out.txt 2>&1 || echo "NG $c"; done',
   'for c in "python3 tools/a.py" "node tools/b.mjs"; do ${c}; done',
-  'R=kaorinstar/zenko-sai && P=$(gh api "repos/$R/issues" -f title="Parent" -F body=@parent.md -f "labels[]=enhancement" --jq .number) && C=$(gh api "repos/$R/issues" -f title="Child" -F body=@c.md --jq .number) && I=$(gh api "repos/$R/issues/$C" --jq .id) && gh api "repos/$R/issues/$P/sub_issues" -F sub_issue_id="$I"',
+  'R=example/app && P=$(gh api "repos/$R/issues" -f title="Parent" -F body=@parent.md -f "labels[]=enhancement" --jq .number) && C=$(gh api "repos/$R/issues" -f title="Child" -F body=@c.md --jq .number) && I=$(gh api "repos/$R/issues/$C" --jq .id) && gh api "repos/$R/issues/$P/sub_issues" -F sub_issue_id="$I"',
   'R=k/z\nP=$(gh api "repos/$R/issues" -f title=t --jq .number)\ngh api "repos/$R/issues/$P/sub_issues" -F sub_issue_id=5',
   'P="$(gh api repos/o/r/issues -f title=t --jq .number)"; gh api "repos/o/r/issues/$P/comments" -f body=x',
   'P=$(gh api repos/o/r/issues -f title=t --jq .number); gh api "repos/o/r/issues/${P}/comments" -f body=x',
@@ -73,11 +73,11 @@ const PASSES = [
   "pwsh -File tools/x.ps1",
   "powershell -File tools/x.ps1",
   "powershell Get-Date",
-  "export NODE_PATH=/opt/node-tools/node_modules; node tools/check_style.mjs | tail -1; node --test tools/*.test.mjs 2>&1 | grep -E '^# (pass|fail)'; git -C /home/user/zenko-sai add -A && git -C /home/user/zenko-sai commit -F /tmp/m.txt",
-  "for n in 845 846 847 848; do gh api repos/kaorinstar/zenko-sai/issues/$n --jq '\"\\(.number) \\(.state)\"'; done",
+  "export NODE_PATH=/opt/node-tools/node_modules; node tools/check_style.mjs | tail -1; node --test tools/*.test.mjs 2>&1 | grep -E '^# (pass|fail)'; git -C /home/user/app add -A && git -C /home/user/app commit -F /tmp/m.txt",
+  "for n in 845 846 847 848; do gh api repos/example/app/issues/$n --jq '\"\\(.number) \\(.state)\"'; done",
   "for n in 1; do if true; then gh api repos/o/r/issues/${n}; fi; done",
   "node tools/$c.mjs",
-  "cd /home/user/zenko-sai && mkdir -p node_modules && P=$(dirname $(node -e \"console.log(require.resolve('playwright/package.json'))\")) && ln -sfn $P node_modules/playwright && for c in check_data.py; do python3 tools/$c 2>&1 | tail -2; done; for c in check_css check_words; do node tools/$c.mjs 2>&1 | tail -3; done",
+  "cd /home/user/app && mkdir -p node_modules && P=$(dirname $(node -e \"console.log(require.resolve('playwright/package.json'))\")) && ln -sfn $P node_modules/playwright && for c in check_data.py; do python3 tools/$c 2>&1 | tail -2; done; for c in check_css check_words; do node tools/$c.mjs 2>&1 | tail -3; done",
   "grep url .git/config",
   "cp .git/config /tmp/backup",
   "mkdir -p ~/.config/gh",
@@ -144,7 +144,7 @@ const PASSES = [
   'bash -o pipefail scripts/x.sh "$A"',
   'php artisan test --filter "$F"',
   "find . -name '*.md' -exec grep -l x {} +",
-  'gh api "repos/kaorinstar/zenko-sai/commits/$H/check-runs" --jq \'.check_runs[] | "\\(.name) \\(.status)"\'',
+  'gh api "repos/example/app/commits/$H/check-runs" --jq \'.check_runs[] | "\\(.name) \\(.status)"\'',
   'for f in a b; do gh api "repos/o/r/contents/docs/$f.md" -H \'Accept: application/vnd.github.raw\' > "$S/$f.md"; done',
   'gh api -X GET "repos/o/r/pulls/$N"',
   'echo $(date) "$X"',
@@ -520,7 +520,7 @@ for (const command of PASSES) {
   });
 }
 
-// Commands that could merge a pull request without the tool. Whatever the base, they are denied so that the assistant rewrites them as a tool call (kaorinstar/repository_template_laravel#416).
+// Commands that could merge a pull request without the tool. Whatever the base, they are denied so that the assistant rewrites them as a tool call.
 // Carried over from the earlier tests: the commands that had their base looked up or were asked about, where they contain the word merge.
 const DENIES = [
   "gh pr merge 12",
@@ -830,22 +830,22 @@ for (const command of DENIES) {
   });
 }
 
-test("A loop that merges several pull requests is denied (kaorinstar/repository_template_laravel#416)", () => {
+test("A loop that merges several pull requests is denied", () => {
   const command =
-    'R=kaorinstar/zenko-sai; for n in 959 960 961 962; do T=$(gh api "repos/$R/pulls/$n" --jq .title); gh api -X PUT "repos/$R/pulls/$n/merge" -f merge_method=squash -f commit_title="$T (#$n)"; done';
+    'R=example/app; for n in 959 960 961 962; do T=$(gh api "repos/$R/pulls/$n" --jq .title); gh api -X PUT "repos/$R/pulls/$n/merge" -f merge_method=squash -f commit_title="$T (#$n)"; done';
   assert.equal(run(command).result.decision, "deny");
 });
 
-test("Creating issues and linking a sub-issue passes (kaorinstar/repository_template_laravel#408)", () => {
+test("Creating issues and linking a sub-issue passes", () => {
   const command =
-    'R=kaorinstar/zenko-sai && P=$(gh api "repos/$R/issues" -f title="Parent" -F body=@parent.md --jq .number) \\\n  && C=$(gh api "repos/$R/issues" -f title="Child" -F body=@c1.md --jq .number) \\\n  && I=$(gh api "repos/$R/issues/$C" --jq .id) \\\n  && gh api "repos/$R/issues/$P/sub_issues" -F sub_issue_id="$I"';
+    'R=example/app && P=$(gh api "repos/$R/issues" -f title="Parent" -F body=@parent.md --jq .number) \\\n  && C=$(gh api "repos/$R/issues" -f title="Child" -F body=@c1.md --jq .number) \\\n  && I=$(gh api "repos/$R/issues/$C" --jq .id) \\\n  && gh api "repos/$R/issues/$P/sub_issues" -F sub_issue_id="$I"';
   assert.deepEqual(run(command).result, { decision: "none" });
 });
 
 const TOOL_CALLS = [
   [
-    "node .claude/scripts/merge-pr.mjs kaorinstar/repository_template_laravel 12 merge",
-    "kaorinstar/repository_template_laravel",
+    "node .claude/scripts/merge-pr.mjs example/template 12 merge",
+    "example/template",
     "12",
   ],
   ["node .claude/scripts/merge-pr.mjs o/r 5 squash", "o/r", "5"],
@@ -1020,7 +1020,7 @@ test("Front end: Node's decision is passed through", () => {
   assert.equal(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision, "deny");
 });
 
-test("Merge forms found by the security review are denied (kaorinstar/repository_template_laravel#416)", () => {
+test("Merge forms found by the security review are denied", () => {
   for (const command of [
     'function m { gh pr merge "$1"; }; m 5',
     "gh api -X PUT repos/o/r/pulls/5/ccr/auto_merge -f merge_method=squash",
@@ -1032,7 +1032,7 @@ test("Merge forms found by the security review are denied (kaorinstar/repository
   }
 });
 
-test("A * or % in an endpoint expansion passes when the endpoint is not a merge (MOTO-VISION/repository_template_wordpress#456)", () => {
+test("A * or % in an endpoint expansion passes when the endpoint is not a merge", () => {
   for (const command of [
     'n=5; gh api -X POST "repos/o/r/issues/$n/sub_issues" -F a=1',
     'n=5; gh api -X POST "repos/o/r/issues/${n}/labels" -f labels[]=x',
@@ -1048,7 +1048,7 @@ test("A * or % in an endpoint expansion passes when the endpoint is not a merge 
   }
 });
 
-test("An endpoint expansion next to a merge endpoint is still denied (MOTO-VISION/repository_template_wordpress#456)", () => {
+test("An endpoint expansion next to a merge endpoint is still denied", () => {
   for (const command of [
     'u=https://x/5; gh api -X PUT "repos/o/r/pulls/${u##*/}/merge"',
     'u=https://x/5; gh api -X PUT "repos/o/r/pulls/${u%/*}/merge"',
@@ -1073,7 +1073,7 @@ test("An endpoint expansion next to a merge endpoint is still denied (MOTO-VISIO
   }
 });
 
-test("The word merge in a body or a quoted variable passes when it is not the endpoint (kaorinstar/repository_template_laravel#416)", () => {
+test("The word merge in a body or a quoted variable passes when it is not the endpoint", () => {
   for (const command of [
     'gh api repos/o/r/issues -f title="fix merge" -f body="$(cat body.md)"',
     'gh api repos/o/r/issues -f title="$TITLE" -f body="deny gh pr merge"',
