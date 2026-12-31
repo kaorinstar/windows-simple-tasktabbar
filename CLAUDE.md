@@ -153,7 +153,10 @@ whether or not it was there before:
 2. One that has to be fixed before the goal can be finished is fixed, and the reason is stated. So is
    the same defect the goal fixes when it is in another field of the same window.
 3. Anything else is filed as an issue and left there: no further investigation, no fix, and the pull
-   request is not widened for it. File only what happens in ordinary use. **A vulnerability is never
+   request is not widened for it. File only what happens in ordinary use. That includes a documented
+   step that fails when followed, a check that gives a wrong result and a tool that does not run; it
+   does not include typos or dated wording. A problem that needs rare conditions is not filed, but
+   one that loses user data for good gets one line in the final report. **A vulnerability is never
    written in a public issue; tell the user directly.** A matter of taste is not filed.
 
 When the user says to go ahead with an issue filed under 3, say that it is outside the goal and ask
