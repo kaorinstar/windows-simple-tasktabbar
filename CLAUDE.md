@@ -141,12 +141,22 @@ holes (https://basecamp.com/shapeup/1.2-chapter-03, https://basecamp.com/shapeup
 A proposal for a mechanism or a working rule, in an issue or anywhere else, starts from the form in
 common use. Check it in a primary source first and cite the URL in the proposal.
 
-### A review finding outside the pull request's scope
+### A problem found while working on something else
 
-A finding from a review that lies outside what the pull request changes is not fixed in that pull
-request, and the pull request is not widened for it. If it is a real defect, propose an issue for
-it. If it is only a matter of taste or something noticed in passing, mention it in the report and
-file nothing.
+The goal is what the user first asked for, plus the issues approved when the work started. Only the
+user adds to it. A defect found along the way, including one from a review, is handled as follows,
+whether or not it was there before:
+
+1. One caused by the current change is fixed.
+2. One that has to be fixed before the goal can be finished is fixed, and the reason is stated.
+3. Anything else is filed as an issue and left there: no further investigation, no fix, and the pull
+   request is not widened for it. File only what happens in ordinary use. **A vulnerability is never
+   written in a public issue; tell the user directly.** A matter of taste is not filed.
+
+When the user says to go ahead with an issue filed under 3, say that it is outside the goal and ask
+once whether to do it in this session. A report lists what is left of the goal separately from what
+was only filed. When nothing is left of the goal, stop, and do not suggest further work. A request
+to investigate ends with the findings; filing and fixing wait until they are asked for.
 
 ### Listing the failure cases before writing behaviour
 
@@ -176,8 +186,8 @@ the appetite and leaves no way to see how much of it is done.
 - **One approval.** The parent and its sub-issues are filed together, and approving the parent
   approves every sub-issue, so step 4 stays the only stop. A sub-issue added later is the only one
   checked on its own.
-- **Work found later** inside the parent's scope becomes another sub-issue; outside it, a separate
-  issue.
+- **Work found later** becomes another sub-issue only when the parent's goal cannot be finished
+  without it. Anything else is filed as a separate issue and not started.
 
 These are the tracking issues "Not yet implemented" points to. The shape follows
 MOTO-VISION/repository_template_wordpress#137 and its sub-issues #138-#149. Sources: GitHub's
